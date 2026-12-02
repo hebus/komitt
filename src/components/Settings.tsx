@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { X, Plus, Trash2, Eye, EyeOff, GitPullRequest, Bell, CheckCircle } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, Settings as SettingsIcon, Bell, CheckCircle } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
+import { THEMES } from "../lib/themes";
 import { ProviderIcon } from "./ProviderIcon";
 
 const DEFAULT_GITLAB_NAMESPACE = "sinequa/rnd";
@@ -15,9 +16,59 @@ const NEXT_PROVIDER: Record<Provider, Provider> = {
 
 interface Props {
   config: Config;
+  themeId: string;
+  /** Applied immediately (a preview), no need to press Save. */
+  onThemeChange: (id: string) => void;
   onSave: (config: Config) => Promise<void>;
   onClose: () => void;
   onTestNotification: () => void;
+}
+
+function AppearanceSection({
+  themeId,
+  onThemeChange,
+}: {
+  themeId: string;
+  onThemeChange: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label className={labelCls}>Appearance</label>
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2">
+        {THEMES.map((t) => {
+          const active = t.id === themeId;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onThemeChange(t.id)}
+              className="flex items-center gap-3 px-3 py-2.5 rounded border text-left transition-colors"
+              style={{
+                background: "var(--c-bg)",
+                borderColor: active ? "var(--verm)" : "var(--c-border)",
+                boxShadow: active ? "0 0 0 1px var(--verm)" : "none",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="flex shrink-0 overflow-hidden rounded"
+                style={{ width: 44, height: 30, border: "1px solid var(--c-border)", background: t.preview.bg }}
+              >
+                <span style={{ width: 14, background: t.preview.side }} />
+                <span className="flex flex-1 flex-col justify-center gap-1 px-1.5">
+                  <span style={{ height: 3, borderRadius: 2, background: t.preview.txt, opacity: 0.8 }} />
+                  <span style={{ height: 3, width: "60%", borderRadius: 2, background: t.preview.accent }} />
+                </span>
+              </span>
+              <span className="text-sm font-medium text-[var(--c-text)]">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function RepoInput({
@@ -163,7 +214,7 @@ function SourceSection({
   );
 }
 
-export function Settings({ config, onSave, onClose, onTestNotification }: Props) {
+export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTestNotification }: Props) {
   const [appVersion, setAppVersion] = useState<string | null>(null);
 
   // Lazy import: there is no Tauri runtime in a plain browser (`npm run dev`).
@@ -223,7 +274,7 @@ export function Settings({ config, onSave, onClose, onTestNotification }: Props)
       <div className="w-full max-w-2xl bg-[var(--c-bg-subtle)] border border-[var(--c-border)] rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--c-border)]">
           <div className="flex items-center gap-2">
-            <GitPullRequest size={16} className="text-[var(--c-text)]" />
+            <SettingsIcon size={16} className="text-[var(--c-text)]" />
             <h2 className="font-semibold text-[var(--c-text)]">Settings</h2>
             {appVersion && (
               <span className="text-xs text-[var(--c-text-muted)] font-mono">v{appVersion}</span>
@@ -238,6 +289,8 @@ export function Settings({ config, onSave, onClose, onTestNotification }: Props)
         </div>
 
         <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-5">
+          <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} />
+
           <SourceSection
             provider="github"
             url={local.githubUrl}
@@ -340,7 +393,7 @@ export function Settings({ config, onSave, onClose, onTestNotification }: Props)
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-2 bg-[var(--c-green-btn)] hover:bg-[var(--c-green-btn-hover)] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors"
+            className="px-4 py-2 bg-[var(--verm)] hover:opacity-90 disabled:opacity-50 text-[var(--on-verm)] text-sm font-semibold rounded transition-opacity"
           >
             {saving ? "Saving..." : "Save"}
           </button>

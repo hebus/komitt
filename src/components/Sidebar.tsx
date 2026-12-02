@@ -1,0 +1,890 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import type { FilterStatus, RepositoryConfig } from "../types";
+import { prTerm, timeAgo } from "../types";
+import {
+  SEGMENT_KINDS,
+  TABS,
+  avatarFor,
+  chipText,
+  countFor,
+  groupByBranch,
+  kindOf,
+  kindVars,
+  matchesSearch,
+  prKey,
+} from "../lib/pr";
+import type { Item } from "../lib/pr";
+import { matchesFilter } from "../types";
+import { ProviderIcon } from "./ProviderIcon";
+import { KomittLoader } from "./Logo";
+
+const svgProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  style: { flex: "none" } as CSSProperties,
+};
+
+const SIDEBAR_MIN = 440;
+const TAB_GAP = 2;
+const TAB_PAD = 3;
+/** Horizontal padding of the category row (each side), the sidebar's right border is the +1. */
+const ROW_PAD = 10;
+
+/** Width a tab button would take on its own: label + badge, without the flex stretch. */
+function naturalWidth(button: HTMLElement): number {
+  const style = getComputedStyle(button);
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const gap = parseFloat(style.columnGap) || 0;
+  let content = 0;
+  let placed = 0; // flex items actually laid out (the gap sits between those only)
+  const nodes = Array.from(button.childNodes);
+  nodes.forEach((n) => {
+    // The active-tab highlight is absolutely positioned decoration, not content.
+    if (n.nodeType === Node.ELEMENT_NODE && getComputedStyle(n as HTMLElement).position === "absolute") return;
+    if (n.nodeType === Node.TEXT_NODE) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      content += range.getBoundingClientRect().width;
+    } else {
+      content += (n as HTMLElement).getBoundingClientRect().width;
+    }
+    if (placed++ > 0) content += gap;
+  });
+  return content + padding;
+}
+
+export function RefreshIcon({ size = 18, spinning = false }: { size?: number; spinning?: boolean }) {
+  return (
+    <svg {...svgProps} width={size} height={size} className={spinning ? "kb-spin" : undefined}>
+      <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />
+      <path d="M4 4v4h4" />
+      <path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" />
+      <path d="M20 20v-4h-4" />
+    </svg>
+  );
+}
+
+/** Square refresh button; the icon turns once per click. Size and border come from the caller. */
+function RefreshButton({
+  onClick,
+  disabled,
+  refreshing,
+  spinTurns,
+  style,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  refreshing: boolean;
+  spinTurns: number;
+  style: CSSProperties;
+}) {
+  return (
+    <button
+      className="kb-ib kb-iconbtn"
+      aria-label="Refresh"
+      title="Refresh"
+      disabled={disabled}
+      onClick={onClick}
+      style={{ ...style, viewTransitionName: "kb-refresh", opacity: disabled ? 0.4 : refreshing ? 0.6 : 1 }}
+    >
+      <span style={{ display: "flex", transform: `rotate(${spinTurns * 360}deg)`, transition: "transform .6s ease" }}>
+        <RefreshIcon />
+      </span>
+    </button>
+  );
+}
+
+function PrIcon({ color }: { color: string }) {
+  return (
+    <svg {...svgProps} width={16} height={16} style={{ ...svgProps.style, color }}>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="18" cy="18" r="3" />
+      <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+      <path d="M6 9v12" />
+    </svg>
+  );
+}
+
+export interface RepoState {
+  repo: RepositoryConfig;
+  label: string;
+  items: Item[];
+  error: string | null;
+  lastUpdated: string | null;
+  loading: boolean;
+}
+
+interface Props {
+  repos: RepoState[];
+  /** Every item of the account (tab counts do not depend on search or tab). */
+  allItems: Item[];
+  search: string;
+  onSearchChange: (v: string) => void;
+  tab: FilterStatus;
+  onTabChange: (t: FilterStatus) => void;
+  selectedKey: string | null;
+  onSelect: (key: string) => void;
+  onRefresh: () => void;
+  refreshing: boolean;
+  /** Counter bumped on each refresh click: the icon turns once per click. */
+  spinTurns: number;
+  canRefresh: boolean;
+  user: { name: string; host: string; avatarLogin: string } | null;
+  onOpenSettings: () => void;
+  firstLoad: boolean;
+  /** Wide list (nothing open): the list fills the window as a grid of repository cards.
+   *  Otherwise the split view: a flat 440px sidebar next to the content view. */
+  wide: boolean;
+  /** Replaces the list when the app still needs a token or a repository. */
+  setupNotice?: ReactNode;
+}
+
+export function Sidebar({
+  repos,
+  allItems,
+  search,
+  onSearchChange,
+  tab,
+  onTabChange,
+  selectedKey,
+  onSelect,
+  onRefresh,
+  refreshing,
+  spinTurns,
+  canRefresh,
+  user,
+  onOpenSettings,
+  firstLoad,
+  wide,
+  setupNotice,
+}: Props) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  // The sidebar is never narrower than the tab control: it measures the tabs'
+  // natural width (buttons + gaps + padding + the row's own padding) and grows
+  // past SIDEBAR_MIN when the counts need more room.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabsWidth, setTabsWidth] = useState(0);
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const measure = () => {
+      const buttons = Array.from(el.children) as HTMLElement[];
+      // Natural width of each button, whatever the stretch applied to fill the row.
+      const natural = buttons.reduce((sum, b) => sum + naturalWidth(b), 0);
+      setTabsWidth(
+        Math.ceil(natural + TAB_GAP * Math.max(0, buttons.length - 1) + TAB_PAD * 2 + 2 + ROW_PAD * 2 + 1),
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    Array.from(el.children).forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  }, [allItems]);
+  const sidebarWidth = Math.max(SIDEBAR_MIN, tabsWidth);
+
+  // Ctrl+K focuses the search field.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const visible = useMemo(
+    () =>
+      repos.map((r) => ({
+        ...r,
+        shown: r.items.filter((i) => matchesFilter(i.pr, tab) && matchesSearch(i, search)),
+      })),
+    [repos, tab, search],
+  );
+  const hasAny = visible.some((r) => r.shown.length > 0);
+  const hasFilters = search.length > 0 || tab !== "all";
+  const lastUpdated = repos
+    .map((r) => r.lastUpdated)
+    .filter((d): d is string => !!d)
+    .sort()
+    .pop();
+
+  return (
+    <aside
+      style={{
+        position: "relative",
+        viewTransitionName: "kb-aside",
+        flex: wide ? "1 1 100%" : "0 0 auto",
+        width: wide ? undefined : sidebarWidth,
+        minWidth: 0,
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        background: wide ? "var(--bg)" : "var(--side)",
+        borderRight: wide ? "0" : "1px solid var(--line)",
+      }}
+    >
+      {/* Wide list: the refresh button sits in the window's top right corner. */}
+      {wide && (
+        <RefreshButton
+          onClick={onRefresh}
+          disabled={!canRefresh}
+          refreshing={refreshing}
+          spinTurns={spinTurns}
+          style={{ position: "absolute", top: 23, right: 20, zIndex: 2, width: 40, height: 40, border: "1px solid var(--line)", borderRadius: 10 }}
+        />
+      )}
+
+      {/* Search + categories. Wide: stacked and centred, both as wide as the toggle. */}
+      <div
+        style={
+          wide
+            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 32px)", flex: "none" }
+            : { display: "contents" }
+        }
+      >
+      {/* Search row */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          height: 47,
+          flex: "none",
+          padding: "0 8px 0 16px",
+          viewTransitionName: "kb-search",
+          margin: wide ? "20px 0 0" : 0,
+          border: wide ? "1px solid var(--line)" : 0,
+          borderBottom: "1px solid var(--line)",
+          borderRadius: wide ? 12 : 0,
+          background: wide ? "var(--side)" : "transparent",
+        }}
+      >
+        <svg {...svgProps} width={18} height={18} style={{ ...svgProps.style, color: "var(--sub2)" }}>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <label
+          htmlFor="kb-search"
+          style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}
+        >
+          Search pull requests and merge requests
+        </label>
+        <input
+          id="kb-search"
+          ref={searchRef}
+          type="text"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onSearchChange("");
+          }}
+          placeholder="Search PRs / MRs…"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 36,
+            background: "transparent",
+            border: 0,
+            outline: "none",
+            color: "var(--txt)",
+            fontFamily: "inherit",
+            fontSize: 15,
+          }}
+        />
+        {search.length > 0 ? (
+          <button
+            className="kb-ib kb-iconbtn"
+            aria-label="Clear search"
+            onClick={() => onSearchChange("")}
+            style={{ width: 32, height: 32, borderRadius: 8 }}
+          >
+            <svg {...svgProps} width={16} height={16}><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        ) : (
+          <span
+            className="kb-mono"
+            style={{
+              fontSize: 12,
+              color: "var(--sub2)",
+              border: "1px solid var(--bd)",
+              borderRadius: 5,
+              padding: "3px 7px",
+            }}
+          >
+            Ctrl K
+          </span>
+        )}
+        {!wide && (
+          <RefreshButton
+            onClick={onRefresh}
+            disabled={!canRefresh}
+            refreshing={refreshing}
+            spinTurns={spinTurns}
+            style={{ width: 36, height: 36, borderRadius: 8 }}
+          />
+        )}
+      </div>
+
+      {/* Category row */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          flex: "none",
+          padding: wide ? 0 : `6px ${ROW_PAD}px`,
+          margin: wide ? "12px 0 0" : 0,
+          borderBottom: wide ? 0 : "1px solid var(--line)",
+        }}
+      >
+        <div
+          ref={tabsRef}
+          style={{
+            viewTransitionName: "kb-tabs",
+            display: "flex",
+            gap: TAB_GAP,
+            padding: TAB_PAD,
+            background: "var(--raised)",
+            border: "1px solid var(--line)",
+            borderRadius: 9,
+            flex: wide ? "0 0 auto" : "1 1 auto",
+            minWidth: 0,
+            // Wide: scrolls sideways if the window is narrower than the toggle. Split: the
+            // sidebar grows to fit, so it never needs to.
+            overflowX: wide ? "auto" : "visible",
+          }}
+        >
+          {TABS.map((t) => {
+            const on = t.id === tab;
+            const badge = t.badge ? kindVars(t.badge) : null;
+            return (
+              <button
+                key={t.id}
+                className="kb-tab"
+                aria-pressed={on}
+                onClick={() => onTabChange(t.id)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  height: 32,
+                  padding: "0 8px",
+                  border: 0,
+                  borderRadius: 6,
+                  position: "relative",
+                  isolation: "isolate",
+                  background: "transparent",
+                  color: on ? "var(--txt)" : "var(--sub2)",
+                  fontFamily: "inherit",
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  flex: "1 1 auto",
+                  justifyContent: "center",
+                }}
+              >
+                {/* The highlight is its own element so it can glide from tab to tab (view transition). */}
+                {on && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      zIndex: -1,
+                      borderRadius: 6,
+                      background: "var(--bg)",
+                      boxShadow: "0 0 0 1px var(--ring)",
+                      viewTransitionName: "kb-tab-pill",
+                    }}
+                  />
+                )}
+                {t.label}
+                {badge && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      minWidth: 18,
+                      height: 18,
+                      padding: "0 5px",
+                      borderRadius: 9,
+                      background: badge.bg,
+                      color: badge.fg,
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {countFor(allItems, t.id)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      </div>
+
+      {/* List */}
+      {/* The parent carries the breathing room (wide: below the toggle, above the footer),
+          so the scrolling area stops short of both borders instead of touching them. */}
+      <div
+        style={{
+          flex: "1 1 0",
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          padding: wide ? "12px 0 20px" : 0,
+        }}
+      >
+      <div className="kb-scroll" style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
+      <div
+        style={
+          wide
+            ? {
+                // As many 440px columns as fit, but only as many as there are cards: auto-fit collapses the
+                // empty tracks so justify-content centres the real columns. Each card keeps its own height.
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 440px))",
+                justifyContent: "center",
+                alignContent: "start",
+                alignItems: "start",
+                gap: 20,
+                padding: "8px 16px",
+              }
+            : undefined
+        }
+      >
+        {setupNotice ? (
+          <div style={{ gridColumn: "1 / -1" }}>{setupNotice}</div>
+        ) : firstLoad ? (
+          <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "center", padding: "64px 0" }}>
+            <KomittLoader size={96} />
+          </div>
+        ) : (
+          <>
+            {visible.map((r) => (
+              <RepoSection
+                key={r.repo.id}
+                state={r}
+                shown={r.shown}
+                collapsed={!!collapsed[r.repo.id]}
+                onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
+                selectedKey={selectedKey}
+                onSelect={onSelect}
+                card={wide}
+                hidden={hasFilters && r.shown.length === 0 && !r.error}
+              />
+            ))}
+            {!hasAny && repos.every((r) => !r.error) && (
+              <div style={{ gridColumn: "1 / -1", padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
+                <div style={{ fontWeight: 600, color: "var(--txt)", marginBottom: 6, fontSize: 15 }}>
+                  {hasFilters ? "No pull requests match" : "Nothing to review"}
+                </div>
+                <div style={{ marginBottom: hasFilters ? 18 : 0 }}>
+                  {hasFilters ? "Try another search or switch tab." : "There are no open pull requests or merge requests."}
+                </div>
+                {hasFilters && (
+                  <button
+                    onClick={() => {
+                      onSearchChange("");
+                      onTabChange("all");
+                    }}
+                    style={{
+                      height: 36,
+                      padding: "0 14px",
+                      border: "1px solid var(--bd)",
+                      borderRadius: 8,
+                      background: "transparent",
+                      color: "var(--txt)",
+                      fontFamily: "inherit",
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      </div>
+      </div>
+
+      {/* Footer */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          flex: "none",
+          height: 66,
+          viewTransitionName: "kb-footer",
+          padding: "0 8px 0 14px",
+          borderTop: "1px solid var(--line)",
+          background: "var(--side)",
+        }}
+      >
+        {user ? (
+          <>
+            <Avatar login={user.avatarLogin} size={30} fontSize={12} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  color: "var(--txt)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {user.name}
+              </div>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--sub)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {user.host}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
+            {lastUpdated ? `Updated ${timeAgo(lastUpdated)}` : "Not connected"}
+          </div>
+        )}
+        <button
+          className="kb-ib kb-iconbtn"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+          style={{ width: 40, height: 40, borderRadius: 8 }}
+        >
+          <svg {...svgProps} width={18} height={18}>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+export function Avatar({ login, size = 16, fontSize }: { login: string; size?: number; fontSize?: number }) {
+  const a = avatarFor(login);
+  return (
+    <span
+      aria-hidden="true"
+      title={login}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: a.bg,
+        color: a.fg,
+        fontSize: fontSize ?? Math.max(8, Math.round(size * 0.45)),
+        fontWeight: 700,
+        flex: "none",
+      }}
+    >
+      {a.ini}
+    </span>
+  );
+}
+
+function RepoSection({
+  state,
+  shown,
+  collapsed,
+  onToggle,
+  selectedKey,
+  onSelect,
+  hidden,
+  card,
+}: {
+  state: RepoState;
+  shown: Item[];
+  collapsed: boolean;
+  onToggle: () => void;
+  selectedKey: string | null;
+  onSelect: (key: string) => void;
+  hidden: boolean;
+  /** Wide list: the repository is a rounded card on the page background. */
+  card: boolean;
+}) {
+  if (hidden) return null;
+  const { repo, label, items, error, lastUpdated, loading } = state;
+  const pendingN = items.filter((i) => kindOf(i.pr) === "pending").length;
+  const segments = SEGMENT_KINDS.map((k) => ({
+    k,
+    n: items.filter((i) => kindOf(i.pr) === k).length,
+  })).filter((s) => s.n > 0);
+  const branches = groupByBranch(shown);
+  const term = prTerm(repo.provider);
+
+  return (
+    <div
+      style={{
+        // Same name in both layouts: the card glides from the grid to the sidebar.
+        viewTransitionName: `repo-${repo.id}`,
+        border: card ? "1px solid var(--line)" : 0,
+        borderBottom: "1px solid var(--line)",
+        borderRadius: card ? 12 : 0,
+        // `clip` rounds the card like `hidden` would, but does not turn it into a scroll
+        // container, which would stop the repository header below from sticking.
+        overflow: card ? "clip" : "visible",
+        background: card ? "var(--side)" : "transparent",
+      }}
+    >
+      {/* Sticky: the repository name (and its status bar) stays visible while its list scrolls. */}
+      <div
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 3,
+          background: "var(--side)",
+          paddingBottom: collapsed ? 0 : 12,
+          transition: "padding-bottom .35s ease",
+        }}
+      >
+        <button
+          className="kb-row"
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            width: "100%",
+            height: 44,
+            padding: "0 14px 0 12px",
+            background: "transparent",
+            border: 0,
+            color: "var(--txt)",
+            textAlign: "left",
+            fontFamily: "inherit",
+            fontSize: 14,
+            cursor: "pointer",
+          }}
+        >
+          <svg
+            {...svgProps}
+            width={16}
+            height={16}
+            style={{
+              ...svgProps.style,
+              color: "var(--sub2)",
+              transform: collapsed ? "rotate(-90deg)" : "rotate(0deg)",
+              transition: "transform .3s ease",
+            }}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+          <ProviderIcon
+            provider={repo.provider}
+            size={16}
+            className="shrink-0"
+          />
+          <span style={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {label}
+          </span>
+          {error ? (
+            <span style={{ fontSize: 12, color: "var(--k-failed-fg)", fontWeight: 600, flex: "none" }}>Error</span>
+          ) : (
+            <span style={{ fontSize: 12, color: "var(--k-pending-fg)", fontWeight: 600, flex: "none" }}>
+              {pendingN} pending
+            </span>
+          )}
+          <span style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
+            {loading && !lastUpdated ? "…" : lastUpdated ? timeAgo(lastUpdated) : ""}
+          </span>
+        </button>
+        <div
+          role="img"
+          aria-label={`${items.length} ${term === "MR" ? "merge" : "pull"} requests in ${label} by state`}
+          style={{
+            display: "flex",
+            gap: collapsed ? 1 : 2,
+            height: collapsed ? 2 : 6,
+            margin: collapsed ? "0" : "2px 14px 0 46px",
+            borderRadius: collapsed ? 0 : 3,
+            overflow: "hidden",
+            transition: "height .35s ease, margin .35s ease, gap .35s ease, border-radius .35s ease",
+          }}
+        >
+          {segments.length === 0 ? (
+            <div style={{ flex: 1, background: "var(--s-draft)", opacity: 0.4 }} />
+          ) : (
+            segments.map((s) => (
+              <div key={s.k} style={{ flex: s.n, background: `var(--s-${s.k})` }} />
+            ))
+          )}
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateRows: collapsed ? "0fr" : "1fr",
+          transition: "grid-template-rows .4s cubic-bezier(.4,0,.2,1)",
+        }}
+      >
+        <div
+          style={{
+            overflow: "hidden",
+            minHeight: 0,
+            opacity: collapsed ? 0 : 1,
+            visibility: collapsed ? "hidden" : "visible",
+            transition: `opacity .3s ease, visibility 0s linear ${collapsed ? ".4s" : "0s"}`,
+          }}
+        >
+          {error && (
+            <div
+              style={{
+                margin: "0 14px 10px 14px",
+                padding: "8px 10px",
+                borderRadius: 8,
+                background: "var(--k-failed-bg)",
+                color: "var(--k-failed-fg)",
+                fontSize: 12,
+                wordBreak: "break-word",
+              }}
+            >
+              {error}
+            </div>
+          )}
+          {branches.map((b) => (
+            <div key={b.name}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  height: 36,
+                  padding: "0 14px 0 20px",
+                  background: "var(--side)",
+                  borderTop: "1px solid var(--line)",
+                  borderBottom: "1px solid var(--line)",
+                }}
+              >
+                <svg {...svgProps} width={14} height={14} style={{ ...svgProps.style, color: "var(--purple)" }}>
+                  <path d="M6 3v12" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                  <path d="M18 9a9 9 0 0 1-9 9" />
+                </svg>
+                <span className="kb-mono" style={{ fontSize: 12, fontWeight: 500, color: "var(--purple)" }}>
+                  {b.name}
+                </span>
+                <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)" }}>
+                  {b.items.length}
+                </span>
+              </div>
+              {b.items.map((item) => (
+                <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PrRow({
+  item,
+  selected,
+  onSelect,
+}: {
+  item: Item;
+  selected: boolean;
+  onSelect: (key: string) => void;
+}) {
+  const { pr } = item;
+  const kind = kindOf(pr);
+  const c = kindVars(kind);
+  return (
+    <button
+      className="kb-row"
+      aria-pressed={selected}
+      onClick={() => onSelect(item.key)}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        width: "100%",
+        minHeight: 56,
+        padding: "8px 14px 8px 20px",
+        background: selected ? "var(--sel)" : "transparent",
+        boxShadow: selected ? "inset 0 0 0 1px var(--ring)" : "none",
+        border: 0,
+        borderBottom: "1px solid var(--line)",
+        color: "var(--txt)",
+        textAlign: "left",
+        fontFamily: "inherit",
+        cursor: "pointer",
+      }}
+    >
+      <PrIcon color={c.fg} />
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0 }}>
+          <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
+            {prKey(item)}
+          </span>
+          <span
+            style={{
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 14,
+              fontWeight: 500,
+              color: pr.isDraft ? "var(--draft)" : "var(--txt)",
+            }}
+          >
+            {pr.title}
+          </span>
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
+          <Avatar login={pr.author.login} size={16} fontSize={8} />
+          {/* Bot names can be very long: the name gives way, the time never wraps. */}
+          <span
+            title={pr.author.login}
+            style={{ flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          >
+            {pr.author.login}
+          </span>
+          <span aria-hidden="true" style={{ flex: "none" }}>·</span>
+          <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
+        </span>
+      </span>
+      <span className="kb-chip" style={{ background: c.bg, color: c.fg }}>
+        {chipText(pr)}
+      </span>
+    </button>
+  );
+}
