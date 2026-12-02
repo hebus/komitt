@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.21](https://github.com/hebus/komitt/compare/v0.1.20...v0.1.21) (2026-12-02)
+
+
+### Features
+
+* bento dashboard, drag-and-drop repository order, foldable branches, landing page ([f3a2de5](https://github.com/hebus/komitt/commit/f3a2de55c5a74ebce91d3b7bccd3bf05290c3d1b))
+* **demo:** browser demo mode with fictional data ([a8c9d1b](https://github.com/hebus/komitt/commit/a8c9d1b676c47b4e53d2e77754f5ff7a4df5b173))
+* **ui:** bento masonry layout on the dashboard ([1e2f645](https://github.com/hebus/komitt/commit/1e2f6458ef363d6038f117112581650dedfd0331))
+* **ui:** drag and drop the repositories into an order of importance ([1bdcdb0](https://github.com/hebus/komitt/commit/1bdcdb0492aa6a1915eabdbbee3827332980b383))
+* **ui:** fold the pull requests of a target branch ([a706f9c](https://github.com/hebus/komitt/commit/a706f9c9aa91f0d9a1c48ab40a99f5db7cab93c1))
+* **ui:** remember folded repositories and branches between launches ([c55391c](https://github.com/hebus/komitt/commit/c55391c39f088d0c66a968ae177bd162674061af))
+
+
+### Bug Fixes
+
+* **ui:** restore list markers in rendered Markdown ([82efedb](https://github.com/hebus/komitt/commit/82efedb5539d5683c86535312094f58194310701))
+
 ## [0.1.20](https://github.com/hebus/komitt/compare/v0.1.19...v0.1.20) (2026-12-02)
 
 
