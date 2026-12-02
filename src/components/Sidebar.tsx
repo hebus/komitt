@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { FilterStatus, RepositoryConfig } from "../types";
 import { prTerm, timeAgo } from "../types";
@@ -455,42 +455,56 @@ export function Sidebar({
         style={
           wide
             ? {
-                // As many 440px columns as fit, but only as many as there are cards: auto-fit collapses the
-                // empty tracks so justify-content centres the real columns. Each card keeps its own height.
+                // Bento: as many 440px columns as fit, but only as many as there are cards (auto-fit
+                // collapses the empty tracks so justify-content centres the real columns). Each card
+                // keeps its own height and the next one lands in the shortest column (see MasonryCell).
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 440px))",
+                gridAutoRows: LANE_UNIT,
+                gridAutoFlow: "row dense",
                 justifyContent: "center",
                 alignContent: "start",
-                alignItems: "start",
-                gap: 20,
-                padding: "8px 16px",
+                columnGap: 20,
+                rowGap: 0,
+                padding: "8px 16px 0",
+                // Every cell reserves LANE_GAP below itself; the last one needs none.
+                marginBottom: -LANE_GAP,
               }
             : undefined
         }
       >
         {setupNotice ? (
-          <div style={{ gridColumn: "1 / -1" }}>{setupNotice}</div>
+          <MasonryCell enabled={wide} full>
+            {setupNotice}
+          </MasonryCell>
         ) : firstLoad ? (
-          <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "center", padding: "64px 0" }}>
-            <KomittLoader size={96} />
-          </div>
+          <MasonryCell enabled={wide} full>
+            <div style={{ display: "flex", justifyContent: "center", padding: "64px 0" }}>
+              <KomittLoader size={96} />
+            </div>
+          </MasonryCell>
         ) : (
           <>
-            {visible.map((r) => (
-              <RepoSection
-                key={r.repo.id}
-                state={r}
-                shown={r.shown}
-                collapsed={!!collapsed[r.repo.id]}
-                onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
-                selectedKey={selectedKey}
-                onSelect={onSelect}
-                card={wide}
-                hidden={hasFilters && r.shown.length === 0 && !r.error}
-              />
-            ))}
+            {visible.map((r) => {
+              const hidden = hasFilters && r.shown.length === 0 && !r.error;
+              return (
+                <MasonryCell key={r.repo.id} enabled={wide} hidden={hidden}>
+                  <RepoSection
+                    state={r}
+                    shown={r.shown}
+                    collapsed={!!collapsed[r.repo.id]}
+                    onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                    card={wide}
+                    hidden={hidden}
+                  />
+                </MasonryCell>
+              );
+            })}
             {!hasAny && repos.every((r) => !r.error) && (
-              <div style={{ gridColumn: "1 / -1", padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
+              <MasonryCell enabled={wide} full>
+              <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
                 <div style={{ fontWeight: 600, color: "var(--txt)", marginBottom: 6, fontSize: 15 }}>
                   {hasFilters ? "No pull requests match" : "Nothing to review"}
                 </div>
@@ -520,6 +534,7 @@ export function Sidebar({
                   </button>
                 )}
               </div>
+              </MasonryCell>
             )}
           </>
         )}
@@ -613,6 +628,55 @@ export function Avatar({ login, size = 16, fontSize }: { login: string; size?: n
     >
       {a.ini}
     </span>
+  );
+}
+
+/** Bento layout: row unit and gap of the masonry grid on the wide dashboard. */
+const LANE_UNIT = 4;
+const LANE_GAP = 20;
+
+/** One cell of the wide dashboard's masonry grid. `display: grid-lanes` is not shipped in WebView2
+ *  yet, so this does the same job: the grid has tiny implicit rows, each cell spans as many as its
+ *  measured height needs, and `row dense` auto-flow drops the next cell in the shortest column.
+ *  In the sidebar layout the cell is transparent (`display: contents`). */
+function MasonryCell({
+  enabled,
+  hidden = false,
+  full = false,
+  children,
+}: {
+  enabled: boolean;
+  hidden?: boolean;
+  /** Spans every column (setup notice, loader, empty state). */
+  full?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [span, setSpan] = useState(1);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || hidden || !el) return;
+    const measure = () => setSpan(Math.max(1, Math.ceil((el.getBoundingClientRect().height + LANE_GAP) / LANE_UNIT)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [enabled, hidden]);
+
+  if (!enabled) return <div style={{ display: "contents" }}>{children}</div>;
+  return (
+    <div
+      ref={ref}
+      style={{
+        display: hidden ? "none" : undefined,
+        alignSelf: "start",
+        gridColumn: full ? "1 / -1" : undefined,
+        gridRowEnd: `span ${span}`,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
