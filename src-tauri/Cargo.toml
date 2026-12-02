@@ -1,12 +1,12 @@
 [package]
-name = "pr-dashboard"
+name = "komitt"
 version = "0.1.19"
-description = "GitHub PR Dashboard"
+description = "Komitt: GitHub and GitLab pull request dashboard"
 authors = ["you"]
 edition = "2021"
 
 [lib]
-name = "pr_dashboard_lib"
+name = "komitt_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
