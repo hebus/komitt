@@ -66,11 +66,42 @@ impl Default for Config {
     }
 }
 
+/// Bundle identifier of the app before it was renamed to Komitt. Its data folder
+/// sits next to ours, and holds the tokens and repositories to carry over.
+const LEGACY_IDENTIFIER: &str = "com.sinequa.prdashboard";
+
+/// Reads a `config.json` written by `tauri-plugin-store` (`{ "config": { … } }`).
+/// `None` when the file is not a store, has no `config`, or the value is not a usable Config.
+fn parse_legacy_store(contents: &str) -> Option<Config> {
+    let root: serde_json::Value = serde_json::from_str(contents).ok()?;
+    let raw = root.get("config")?.clone();
+    serde_json::from_value::<Config>(raw).ok()
+}
+
+/// The config of the pre-Komitt app, if this machine has one.
+fn read_legacy_config(app: &tauri::AppHandle) -> Option<Config> {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().ok()?;
+    let legacy = dir.parent()?.join(LEGACY_IDENTIFIER).join("config.json");
+    let contents = std::fs::read_to_string(legacy).ok()?;
+    parse_legacy_store(&contents)
+}
+
 #[command]
 pub fn get_config(app: tauri::AppHandle) -> Result<Config, String> {
     let store = app.store("config.json").map_err(|e| e.to_string())?;
 
     let Some(raw) = store.get("config") else {
+        // First launch of Komitt: take over the settings of the old "PR Dashboard"
+        // install (read-only: its file is left untouched).
+        if let Some(legacy) = read_legacy_config(&app) {
+            store.set(
+                "config",
+                serde_json::to_value(&legacy).map_err(|e| e.to_string())?,
+            );
+            let _ = store.save();
+            return Ok(legacy);
+        }
         return Ok(Config::default());
     };
 
@@ -149,6 +180,26 @@ mod tests {
         assert_eq!(config.repositories[0].provider, Provider::Gitlab);
         assert_eq!(config.repositories[0].owner, "sinequa/rnd");
         assert_eq!(config.gitlab_token, "glpat_secret");
+    }
+
+    #[test]
+    fn imports_the_config_of_the_old_app_from_its_store_file() {
+        let store_file = r#"{ "config": {
+            "githubToken": "ghp_secret",
+            "refreshInterval": 45,
+            "repositories": [ { "id": "a", "owner": "Product", "name": "app", "label": null } ]
+        } }"#;
+        let config = parse_legacy_store(store_file).expect("legacy store must import");
+        assert_eq!(config.github_token, "ghp_secret");
+        assert_eq!(config.refresh_interval, 45);
+        assert_eq!(config.repositories.len(), 1);
+    }
+
+    #[test]
+    fn legacy_import_ignores_files_that_are_not_a_config() {
+        assert!(parse_legacy_store("{}").is_none());
+        assert!(parse_legacy_store("not json").is_none());
+        assert!(parse_legacy_store(r#"{ "config": 12 }"#).is_none());
     }
 
     #[test]

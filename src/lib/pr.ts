@@ -1,0 +1,259 @@
+import type {
+  Config,
+  FilterStatus,
+  PrAction,
+  PipelineState,
+  PullRequest,
+  RepositoryConfig,
+  StageStatus,
+} from "../types";
+import { compareBranches, matchesFilter, prPrefix, prTerm, providerCreds } from "../types";
+
+/** One PR/MR with the context of the repository it belongs to. */
+export interface Item {
+  /** Unique across repositories: `${repo.id}#${number}`. */
+  key: string;
+  repo: RepositoryConfig;
+  repoLabel: string;
+  pr: PullRequest;
+  token: string;
+  baseUrl: string;
+}
+
+export function itemKey(repo: RepositoryConfig, number: number): string {
+  return `${repo.id}#${number}`;
+}
+
+export function makeItem(config: Config, repo: RepositoryConfig, pr: PullRequest): Item {
+  const { token, baseUrl } = providerCreds(config, repo);
+  return {
+    key: itemKey(repo, pr.number),
+    repo,
+    repoLabel: repo.label ?? `${repo.owner}/${repo.name}`,
+    pr,
+    token,
+    baseUrl,
+  };
+}
+
+/** "!412" on GitLab, "#412" on GitHub. */
+export function prKey(item: Item): string {
+  return `${prPrefix(item.repo.provider)}${item.pr.number}`;
+}
+
+export function prTermLong(item: Item): string {
+  return prTerm(item.repo.provider) === "MR" ? "Merge request" : "Pull request";
+}
+
+// ── Visual state ────────────────────────────────────────────────────────────
+
+/** Matches the `--k-<kind>-bg/fg` and `--s-<kind>` tokens. */
+export type Kind = "draft" | "conflict" | "failed" | "running" | "ok" | "pending";
+
+export function pipelineState(pr: PullRequest): PipelineState {
+  // Older cached payloads only carry the boolean.
+  return pr.pipeline ?? (pr.pipelineFailed ? "failed" : "none");
+}
+
+export function isApproved(pr: PullRequest): boolean {
+  return pr.reviewDecision === "APPROVED";
+}
+
+export function kindOf(pr: PullRequest): Kind {
+  if (pr.isDraft) return "draft";
+  if (pr.hasConflicts) return "conflict";
+  const pipe = pipelineState(pr);
+  if (pipe === "failed") return "failed";
+  if (pipe === "running") return "running";
+  if (isApproved(pr)) return "ok";
+  return "pending";
+}
+
+export function chipText(pr: PullRequest): string {
+  const kind = kindOf(pr);
+  switch (kind) {
+    case "draft":
+      return "Draft";
+    case "conflict":
+      return "Conflicts";
+    case "failed":
+      return "Failed";
+    case "running":
+      return "Running";
+    case "ok":
+      // Approved is not always mergeable (blocked by branch protection, behind…).
+      return pr.mergeable === true ? "Mergeable" : "Approved";
+    default:
+      return pr.reviewDecision === "CHANGES_REQUESTED" ? "Changes requested" : "Pending";
+  }
+}
+
+export function kindVars(kind: Kind): { bg: string; fg: string } {
+  return { bg: `var(--k-${kind}-bg)`, fg: `var(--k-${kind}-fg)` };
+}
+
+export function stageKind(status: StageStatus): Kind {
+  switch (status) {
+    case "passed":
+      return "ok";
+    case "failed":
+      return "failed";
+    case "running":
+      return "running";
+    default:
+      return "draft";
+  }
+}
+
+export const STAGE_LABEL: Record<StageStatus, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  running: "Running",
+  queued: "Queued",
+  skipped: "Skipped",
+};
+
+// ── Tabs ────────────────────────────────────────────────────────────────────
+
+export interface TabDef {
+  id: FilterStatus;
+  label: string;
+  /** Badge colour (a `--k-<kind>` token); absent = no badge. */
+  badge?: Kind;
+}
+
+/** Approved comes last: it is the final stage of a PR's life. */
+export const TABS: TabDef[] = [
+  { id: "all", label: "All" },
+  { id: "conflicts", label: "Conflicts", badge: "failed" },
+  { id: "pending", label: "Pending", badge: "pending" },
+  { id: "mergeable", label: "Mergeable", badge: "ok" },
+  { id: "approved", label: "Approved" },
+];
+
+export function countFor(items: Item[], tab: FilterStatus): number {
+  return items.filter((i) => matchesFilter(i.pr, tab)).length;
+}
+
+export function matchesSearch(item: Item, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const { pr } = item;
+  const hay = [
+    prKey(item),
+    String(pr.number),
+    pr.title,
+    pr.author.login,
+    pr.baseRefName,
+    pr.headRefName,
+    item.repoLabel,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+// ── Grouping ────────────────────────────────────────────────────────────────
+
+export interface BranchGroup {
+  name: string;
+  items: Item[];
+}
+
+export function groupByBranch(items: Item[]): BranchGroup[] {
+  const map = new Map<string, Item[]>();
+  for (const item of items) {
+    const list = map.get(item.pr.baseRefName) ?? [];
+    list.push(item);
+    map.set(item.pr.baseRefName, list);
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => compareBranches(a[0], b[0]))
+    .map(([name, list]) => ({ name, items: list }));
+}
+
+/** Order of the segments in the repository status bar. */
+export const SEGMENT_KINDS: Kind[] = ["ok", "pending", "running", "failed", "conflict", "draft"];
+
+// ── Main action ─────────────────────────────────────────────────────────────
+
+export interface ActionDef {
+  action: PrAction | null;
+  label: string;
+  enabled: boolean;
+  /** Merge needs a second click: it cannot be undone. */
+  confirm?: boolean;
+}
+
+export function actionFor(item: Item): ActionDef {
+  const { pr, repo } = item;
+  if (pr.isDraft) return { action: "mark_ready", label: "Mark as ready", enabled: true };
+  if (pr.hasConflicts) {
+    // GitHub has no rebase endpoint, only "Update branch".
+    return {
+      action: "rebase",
+      label: repo.provider === "gitlab" ? "Rebase" : "Update branch",
+      enabled: true,
+    };
+  }
+  const pipe = pipelineState(pr);
+  if (pipe === "failed") return { action: "retry_pipeline", label: "Retry pipeline", enabled: true };
+  if (pipe === "running") return { action: null, label: "Pipeline running…", enabled: false };
+  if (!isApproved(pr)) return { action: "approve", label: "Approve", enabled: true };
+  if (pr.mergeable === false) return { action: null, label: "Blocked", enabled: false };
+  return { action: "merge", label: "Merge", enabled: true, confirm: true };
+}
+
+export function actionToast(action: PrAction, item: Item): string {
+  const k = prKey(item);
+  switch (action) {
+    case "mark_ready":
+      return `${k} is ready for review`;
+    case "rebase":
+      return item.repo.provider === "gitlab"
+        ? `Rebasing ${k} onto ${item.pr.baseRefName}`
+        : `Updating ${k} from ${item.pr.baseRefName}`;
+    case "retry_pipeline":
+      return `Pipeline restarted for ${k}`;
+    case "approve":
+      return `You approved ${k}`;
+    case "merge":
+      return `${k} merged into ${item.pr.baseRefName}`;
+  }
+}
+
+// ── Avatars ─────────────────────────────────────────────────────────────────
+
+const AVATAR_COLORS = [
+  { bg: "#b8862b", fg: "#1a1205" },
+  { bg: "#4f8a62", fg: "#06140c" },
+  { bg: "#a2557a", fg: "#1f0613" },
+  { bg: "#4c3fb0", fg: "#e9e6ff" },
+  { bg: "#2f7f9a", fg: "#04161c" },
+  { bg: "#3a3a3f", fg: "#e4e4e7" },
+];
+
+export function avatarFor(login: string): { bg: string; fg: string; ini: string } {
+  let hash = 0;
+  for (let i = 0; i < login.length; i++) hash = (hash * 31 + login.charCodeAt(i)) >>> 0;
+  const c = AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  const parts = login.split(/[\s._-]+/).filter(Boolean);
+  const ini =
+    parts.length > 1
+      ? (parts[0][0] + parts[1][0]).toUpperCase()
+      : login.slice(0, 2).toUpperCase();
+  return { ...c, ini };
+}
+
+/** Label dots: GitHub/GitLab give a colour per label; reuse it. */
+export function labelDot(hex: string): string {
+  return `#${hex.replace(/^#/, "")}`;
+}
+
+export function formatDuration(secs: number | null): string {
+  if (secs == null) return "—";
+  if (secs < 60) return `${secs}s`;
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return s ? `${m}m ${String(s).padStart(2, "0")}s` : `${m}m`;
+}

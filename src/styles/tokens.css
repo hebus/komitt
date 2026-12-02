@@ -1,0 +1,22 @@
+/* Komitt design tokens + shared UI rules, extracted from the dashboard prototype.
+   Apply .kb-dark or .kb-light on the app root. Hover/focus rules are the ones used in the prototype. */
+body{margin:0}
+.kb-root{font-family:'Inter',system-ui,sans-serif}
+.kb-dark{color-scheme:dark;--bg:#0a0a0b;--side:#121214;--line:#232326;--raised:#1c1c1f;--sel:#222225;--hover:#18181a;--txt:#f4f4f5;--sub:#a0a0a8;--sub2:#b4b4ba;--bd:#2e2e32;--ring:#3a3a3f;--purple:#a78bfa;--verm:#FF5A3C;--on-verm:#0a0a0b;--logo:#F4F4F5;--scroll:#3a3a3f;--draft:#8b8b94;
+--k-pending-bg:#2e2208;--k-pending-fg:#f5c15a;--k-failed-bg:#3a1414;--k-failed-fg:#ff8a80;--k-conflict-bg:#3a1c0c;--k-conflict-fg:#ffa066;--k-draft-bg:#2a2a2d;--k-draft-fg:#b4b4ba;--k-ok-bg:#0f2e1c;--k-ok-fg:#5ee38d;--k-running-bg:#12264a;--k-running-fg:#7db4ff;
+--s-ok:#2f8f5b;--s-pending:#d9a22b;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#3a3a3f}
+.kb-light{color-scheme:light;--bg:#f4f3ef;--side:#ffffff;--line:#e3e1da;--raised:#efede7;--sel:#ecebe5;--hover:#f6f5f1;--txt:#17171b;--sub:#5b5b64;--sub2:#43434b;--bd:#d6d3ca;--ring:#c4c1b8;--purple:#6a45d6;--verm:#D93A1E;--on-verm:#ffffff;--logo:#0B1B3A;--scroll:#c4c1b8;--draft:#6b6b74;
+--k-pending-bg:#fdf0d2;--k-pending-fg:#7a4d00;--k-failed-bg:#fde4e1;--k-failed-fg:#a3231a;--k-conflict-bg:#ffe8d6;--k-conflict-fg:#9a4a0a;--k-draft-bg:#ececee;--k-draft-fg:#55555d;--k-ok-bg:#dcf5e5;--k-ok-fg:#14693a;--k-running-bg:#dbe8ff;--k-running-fg:#1b4fa3;
+--s-ok:#2f8f5b;--s-pending:#e0a21f;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#b9b6ac}
+.kb-row:hover{background:var(--hover) !important}
+.kb-ib:hover{background:var(--raised);color:var(--txt)}
+.kb-tab:hover{color:var(--txt)}
+.kb-tile:hover{border-color:var(--ring) !important}
+.kb-wc:hover{background:var(--raised);color:var(--txt)}
+.kb-close:hover{background:#e81123 !important;color:#ffffff !important}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--verm);outline-offset:-2px}
+::placeholder{color:var(--sub);opacity:1}
+.kb-scroll{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+@keyframes kbtoast{from{opacity:0;transform:translate(-50%,8px)}}
+.kb-toast{animation:kbtoast .25s ease-out}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}

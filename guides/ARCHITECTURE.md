@@ -1,4 +1,4 @@
-# PR Dashboard — Architecture
+# Komitt — Architecture
 
 Application desktop Tauri 2 + React 19 qui affiche en temps réel les Pull Requests / Merge Requests ouvertes sur plusieurs repositories **GitHub Enterprise et GitLab**, avec notifications desktop.
 
@@ -25,7 +25,7 @@ Application desktop Tauri 2 + React 19 qui affiche en temps réel les Pull Reque
 ## Structure des fichiers
 
 ```
-pr-dashboard/
+komitt/
 ├── src/                          # Frontend React/TypeScript
 │   ├── types/
 │   │   └── index.ts              # Tous les types + helpers (timeAgo, matchesFilter…)
@@ -79,7 +79,7 @@ pr-dashboard/
 
 ## Configuration (Config)
 
-La configuration est persistée dans un fichier JSON via `tauri-plugin-store` (emplacement : `%APPDATA%\com.sinequa.prdashboard\config.json`).
+La configuration est persistée dans un fichier JSON via `tauri-plugin-store` (emplacement : `%APPDATA%\com.komitt.app\config.json`).
 
 ```typescript
 type Provider = "github" | "githubcom" | "gitlab"; // "github" = GitHub Enterprise, "githubcom" = github.com
@@ -376,8 +376,8 @@ Sur Windows, les Toast Notifications requièrent que l'application soit enregist
 La fonction `register_aumid()` dans `lib.rs` y remédie en écrivant la clé au démarrage de l'app (mode dev et production) :
 
 ```
-HKCU\SOFTWARE\Classes\AppUserModelId\com.sinequa.prdashboard
-  DisplayName = "PR Dashboard"
+HKCU\SOFTWARE\Classes\AppUserModelId\com.komitt.app
+  DisplayName = "Komitt"
 ```
 
 Cet enregistrement est idempotent (aucun effet si la clé existe déjà) et ne nécessite pas de droits admin (HKCU). Sans cette clé, `tauri-plugin-notification` échoue silencieusement et l'app n'apparaît pas dans Windows → Paramètres → Notifications.
@@ -551,7 +551,7 @@ L'app vérifie GitHub Releases au démarrage (après 5 s) puis toutes les 6 h. R
 | `tauri-plugin-updater` + `tauri-plugin-process` | Vérification/installation de la mise à jour, puis `relaunch()`. Permissions `updater:default` et `process:allow-restart` dans `capabilities/default.json` |
 | `hooks/useUpdater.ts` | `check()` planifié, état `idle → available → installing → error`, progression du téléchargement. Plugins importés dynamiquement : inerte dans `npm run dev` hors webview |
 | `components/UpdateBanner.tsx` | Bannière sous le header : « Version X disponible », bouton d'installation, croix « Later » (rouverte si une version plus récente sort) |
-| `plugins.updater` (`tauri.conf.json`) | `pubkey` + endpoint `https://github.com/hebus/pr-dashboard/releases/latest/download/latest.json` ; `installMode: passive` sous Windows |
+| `plugins.updater` (`tauri.conf.json`) | `pubkey` + endpoint `https://github.com/hebus/komitt/releases/latest/download/latest.json` ; `installMode: passive` sous Windows |
 | `bundle.createUpdaterArtifacts` | Produit les `.sig` à côté des installeurs |
 
 Une erreur de vérification (hors-ligne, pas encore de release…) est ignorée silencieusement (`console.warn`) ; seule une erreur d'installation s'affiche.

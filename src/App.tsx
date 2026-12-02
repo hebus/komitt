@@ -1,53 +1,64 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import {
-  Settings as SettingsIcon,
-  RefreshCw,
-  GitPullRequest,
-  GitMerge,
-  Sun,
-  Moon,
-  Bell,
-  Power,
-} from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { GitPullRequest, Settings as SettingsIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useConfig } from "./hooks/useConfig";
 import { usePRData } from "./hooks/usePRData";
+import { usePRDetail, usePRAction } from "./hooks/usePRDetail";
+import { useViewer, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
-import { useUpdater } from "./hooks/useUpdater";
-import { useSelection } from "./hooks/useSelection";
-import { SelectionBar } from "./components/SelectionBar";
-import { FilterBar } from "./components/FilterBar";
-import { RepoGroup } from "./components/RepoGroup";
+import { TitleBar } from "./components/TitleBar";
+import { Sidebar } from "./components/Sidebar";
+import type { RepoState } from "./components/Sidebar";
+import { DetailView } from "./components/DetailView";
 import { Settings } from "./components/Settings";
 import { ToastContainer } from "./components/ToastContainer";
-import { NotificationPanel } from "./components/NotificationPanel";
-import { UpdateBanner } from "./components/UpdateBanner";
-import type { FilterStatus, PREvent } from "./types";
+import type { FilterStatus, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
+import { actionToast, makeItem } from "./lib/pr";
+import type { Item } from "./lib/pr";
+import { applyTheme, loadThemeId } from "./lib/themes";
+import { hideSplash } from "./lib/splash";
+import { withTransition } from "./lib/viewTransition";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+interface ActionToastState {
+  id: number;
+  text: string;
+  error: boolean;
 }
 
 export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterStatus>("all");
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    return (localStorage.getItem("theme") as "dark" | "light") ?? "dark";
-  });
+  const [themeId, setThemeId] = useState(loadThemeId);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [spinTurns, setSpinTurns] = useState(0);
+  const [flash, setFlash] = useState<ActionToastState | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { config, loading, saveConfig } = useConfig();
+  // The splash in index.html keeps the loader on screen until the config is in.
+  useEffect(() => {
+    if (!loading) hideSplash();
+  }, [loading]);
   const queryClient = useQueryClient();
-  const updater = useUpdater();
   const { toasts, addToast, dismissToast } = useToast();
-  const { notifications, addNotification, markRead, markAllRead, remove, unreadCount } =
-    useNotifications();
-  const [showNotifications, setShowNotifications] = useState(false);
+  const { addNotification } = useNotifications();
   const pendingRef = useRef<PREvent[]>([]);
+
+  const showFlash = useCallback((text: string, error = false) => {
+    clearTimeout(flashTimer.current);
+    setFlash({ id: Date.now(), text, error });
+    flashTimer.current = setTimeout(() => setFlash(null), error ? 8000 : 6000);
+  }, []);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   const handlePREvent = useCallback(async (event: PREvent) => {
     addNotification(event);
@@ -77,9 +88,8 @@ export default function App() {
   const queries = usePRData(config, handlePREvent);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+    applyTheme(themeId);
+  }, [themeId]);
 
   const hasRepos = config.repositories.length > 0;
   // Enough to work with as soon as one configured repo has a token for its own
@@ -95,217 +105,235 @@ export default function App() {
     ),
   );
 
-  const { totalPending, totalApproved, totalMergeable, totalConflicts } = useMemo(() => {
-    let pending = 0;
-    let approved = 0;
-    let mergeable = 0;
-    let conflicts = 0;
-    queries.forEach((q) => {
-      if (!q.data) return;
-      q.data.prs.forEach((pr) => {
-        if (pr.reviewDecision === "APPROVED") approved++;
-        else pending++;
-        if (pr.mergeable === true) mergeable++;
-        if (pr.hasConflicts) conflicts++;
-      });
-    });
+  // ── Data ──
+  const repoStates: RepoState[] = config.repositories.map((repo, i) => {
+    const q = queries[i];
+    const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr));
     return {
-      totalPending: pending,
-      totalApproved: approved,
-      totalMergeable: mergeable,
-      totalConflicts: conflicts,
+      repo,
+      label: repo.label ?? `${repo.owner}/${repo.name}`,
+      items,
+      error: q?.data?.error ?? (q?.error ? String(q.error) : null),
+      lastUpdated: q?.data?.lastUpdated ?? null,
+      loading: q?.isFetching ?? false,
     };
-  }, [queries]);
+  });
+  const allItems: Item[] = repoStates.flatMap((r) => r.items);
+  const itemsKey = allItems.map((i) => i.key).join("|");
+  const selected = allItems.find((i) => i.key === selectedKey) ?? null;
+  const related = selected
+    ? allItems.filter(
+        (i) =>
+          i.repo.id === selected.repo.id &&
+          i.pr.baseRefName === selected.pr.baseRefName &&
+          i.key !== selected.key,
+      )
+    : [];
 
-  const { selected, toggle: toggleSelect, clear: clearSelection, prune } = useSelection();
-  const selectedUrls = useMemo(() => new Set(selected.keys()), [selected]);
-  const selectedItems = useMemo(() => Array.from(selected.values()), [selected]);
-
-  // A selected PR that disappears from the data (merged, closed) is dropped.
-  // Skipped while any query has no data yet, so a refetch never clears the selection.
+  const firstLoad = hasToken && queries.some((q) => q.isLoading) && allItems.length === 0;
+  const everyQuerySettled = queries.every((q) => !q.isLoading);
+  // The open PR vanished (merged, closed): move to the next one of its branch, or back to the list.
+  const lastSelected = useRef<Item | null>(null);
   useEffect(() => {
-    if (queries.some((q) => !q.data)) return;
-    const live = new Set<string>();
-    queries.forEach((q) => q.data?.prs.forEach((pr) => live.add(pr.url)));
-    prune(live);
-  }, [queries, prune]);
+    if (selected) {
+      lastSelected.current = selected;
+      return;
+    }
+    if (!selectedKey || !everyQuerySettled) return;
+    const prev = lastSelected.current;
+    const next = prev
+      ? allItems.find((i) => i.repo.id === prev.repo.id && i.pr.baseRefName === prev.pr.baseRefName)
+      : undefined;
+    setSelectedKey(next ? next.key : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsKey, selectedKey, everyQuerySettled]);
+
+  const detail = usePRDetail(selected);
+  const action = usePRAction();
+  const { viewer, source } = useViewer(config);
+
+  // Dashboard <-> split view is animated; moving between two open items is not a layout change.
+  function selectItem(key: string) {
+    if (selectedKey) setSelectedKey(key);
+    else withTransition(() => setSelectedKey(key));
+  }
+  // Switching tab animates: the highlight glides, the repository cards resize and cross-fade.
+  function changeTab(next: FilterStatus) {
+    if (next === filter) return;
+    withTransition(() => setFilter(next), "tab");
+  }
+  function backToList() {
+    withTransition(() => setSelectedKey(null));
+  }
 
   function refreshAll() {
+    setSpinTurns((n) => n + 1);
     queryClient.invalidateQueries({ queryKey: ["prs"] });
+    queryClient.invalidateQueries({ queryKey: ["pr-detail"] });
+    showFlash("Refreshing…");
+  }
+
+  function runAction(item: Item, kind: PrAction) {
+    action.mutate(
+      { item, action: kind },
+      {
+        onSuccess: () => {
+          showFlash(actionToast(kind, item));
+          if (kind === "merge") {
+            // Land on the next item of the same branch instead of an empty pane.
+            const next = allItems.find(
+              (i) =>
+                i.key !== item.key &&
+                i.repo.id === item.repo.id &&
+                i.pr.baseRefName === item.pr.baseRefName,
+            );
+            setSelectedKey(next ? next.key : null);
+          }
+        },
+        onError: (err) => showFlash(typeof err === "string" ? err : String(err), true),
+      },
+    );
+  }
+
+  async function copyLink(item: Item) {
+    try {
+      await navigator.clipboard.writeText(item.pr.url);
+      showFlash("Link copied");
+    } catch {
+      showFlash("Could not access the clipboard", true);
+    }
+  }
+
+  function openItem(item: Item) {
+    void invoke("open_url", { url: item.pr.url });
   }
 
   if (loading) {
+    // The loader itself is the splash in index.html; only the frame is drawn here.
     return (
-      <div className="flex items-center justify-center h-screen bg-[var(--c-bg)]">
-        <RefreshCw size={20} className="text-[var(--c-text-muted)] animate-spin" />
+      <div className="kb-root flex flex-col h-screen" style={{ background: "var(--bg)" }}>
+        <TitleBar />
       </div>
     );
   }
 
+  const setupNeeded = !hasToken || !hasRepos;
+  // Two modes, "is an item open": the wide list by default, the split view once one is.
+  const wide = !selected;
+
+  const setupNotice = setupNeeded ? (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 16,
+        textAlign: "center",
+        padding: "72px 32px",
+      }}
+    >
+      <GitPullRequest size={40} style={{ color: "var(--ring)" }} />
+      <div>
+        <p style={{ fontWeight: 600, margin: "0 0 4px", fontSize: 15 }}>
+          {!hasRepos ? "Add repositories to monitor" : `Configure your ${missingProviders.join(" / ")} token`}
+        </p>
+        <p style={{ margin: 0, fontSize: 14, color: "var(--sub)" }}>
+          {!hasRepos
+            ? "Open Settings to add GitHub or GitLab repositories."
+            : "Open Settings to add the Personal Access Token for that source."}
+        </p>
+      </div>
+      <button
+        onClick={() => setShowSettings(true)}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          height: 40,
+          padding: "0 18px",
+          border: 0,
+          borderRadius: 8,
+          background: "var(--verm)",
+          color: "var(--on-verm)",
+          fontFamily: "inherit",
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: "pointer",
+        }}
+      >
+        <SettingsIcon size={14} />
+        Open Settings
+      </button>
+    </div>
+  ) : null;
+
   return (
-    <div className="flex flex-col h-screen bg-[var(--c-bg)] text-[var(--c-text)] overflow-hidden">
-      <header className="flex items-center justify-between px-4 py-3 border-b border-[var(--c-border)] bg-[var(--c-bg-subtle)] shrink-0">
-        <div className="flex items-center gap-2">
-          <GitMerge size={20} className="text-[var(--c-text)]" />
-          <h1 className="font-semibold text-[var(--c-text)]">PR Dashboard</h1>
-          {(totalPending > 0 || totalApproved > 0) && (
-            <div className="flex items-center gap-1 ml-1">
-              {totalPending > 0 && (
-                <span className="px-1.5 py-0.5 bg-[var(--c-amber)] text-white rounded-full text-[10px] font-bold">
-                  {totalPending}
-                </span>
-              )}
-              {totalApproved > 0 && (
-                <span className="px-1.5 py-0.5 bg-[var(--c-green-btn)] text-white rounded-full text-[10px] font-bold">
-                  {totalApproved}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={refreshAll}
-            disabled={!hasToken || !hasRepos}
-            className="p-1.5 text-[var(--c-text-muted)] hover:text-[var(--c-text)] disabled:opacity-40 transition-colors"
-            title="Refresh all"
-          >
-            <RefreshCw size={16} />
-          </button>
-          <button
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            className="p-1.5 text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <div className="relative">
-            <button
-              onClick={() => setShowNotifications((v) => !v)}
-              className="p-1.5 text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
-              title="Notifications"
-            >
-              <Bell size={16} />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--c-accent)] opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--c-accent)]" />
-                </span>
-              )}
-            </button>
-            {showNotifications && (
-              <NotificationPanel
-                notifications={notifications}
-                onMarkRead={markRead}
-                onMarkAllRead={markAllRead}
-                onRemove={remove}
-                onClose={() => setShowNotifications(false)}
-              />
-            )}
-          </div>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="p-1.5 text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
-            title="Settings"
-          >
-            <SettingsIcon size={16} />
-          </button>
-          <button
-            onClick={() => invoke("quit_app")}
-            className="p-1.5 text-[var(--c-text-muted)] hover:text-red-500 transition-colors"
-            title="Quit application"
-          >
-            <Power size={16} />
-          </button>
-        </div>
-      </header>
-
-      {!updater.dismissed && (
-        <UpdateBanner
-          status={updater.status}
-          version={updater.version}
-          progress={updater.progress}
-          error={updater.error}
-          onInstall={updater.install}
-          onDismiss={updater.dismiss}
+    <div
+      className="kb-root"
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        overflow: "hidden",
+        background: "var(--bg)",
+        color: "var(--txt)",
+      }}
+    >
+      <TitleBar />
+      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        <Sidebar
+          repos={repoStates}
+          allItems={allItems}
+          search={search}
+          onSearchChange={setSearch}
+          tab={filter}
+          onTabChange={changeTab}
+          selectedKey={selectedKey}
+          onSelect={selectItem}
+          onRefresh={refreshAll}
+          refreshing={queries.some((q) => q.isFetching)}
+          spinTurns={spinTurns}
+          canRefresh={!setupNeeded}
+          user={
+            viewer && source
+              ? { name: viewer.name ?? viewer.login, host: hostOf(source.baseUrl), avatarLogin: viewer.login }
+              : null
+          }
+          onOpenSettings={() => setShowSettings(true)}
+          firstLoad={firstLoad}
+          wide={wide}
+          setupNotice={setupNotice}
         />
-      )}
-
-      {!hasToken || !hasRepos ? (
-        <div className="flex flex-col items-center justify-center flex-1 gap-4 text-center px-8">
-          <GitPullRequest size={40} className="text-[var(--c-border)]" />
-          <div>
-            <p className="text-[var(--c-text)] font-medium mb-1">
-              {!hasRepos
-                ? "Add repositories to monitor"
-                : `Configure your ${missingProviders.join(" / ")} token`}
-            </p>
-            <p className="text-sm text-[var(--c-text-muted)]">
-              {!hasRepos
-                ? "Open Settings to add GitHub or GitLab repositories."
-                : "Open Settings to add the Personal Access Token for that source."}
-            </p>
-          </div>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[var(--c-green-btn)] hover:bg-[var(--c-green-btn-hover)] text-white text-sm font-medium rounded transition-colors"
-          >
-            <SettingsIcon size={14} />
-            Open Settings
-          </button>
-        </div>
-      ) : (
-        <>
-          <FilterBar
-            search={search}
-            onSearchChange={setSearch}
-            filter={filter}
-            onFilterChange={setFilter}
-            totalPending={totalPending}
-            totalApproved={totalApproved}
-            totalMergeable={totalMergeable}
-            totalConflicts={totalConflicts}
+        {selected && (
+          <DetailView
+            item={selected}
+            onBack={backToList}
+            related={related}
+            detail={detail}
+            onSelect={selectItem}
+            onAction={runAction}
+            actionBusy={action.isPending}
+            onCopyLink={copyLink}
+            onOpen={openItem}
+            onRefresh={refreshAll}
+            spinTurns={spinTurns}
           />
-          <main className="flex-1 overflow-y-auto p-4">
-            <div className="flex flex-col gap-3 max-w-4xl mx-auto">
-              {config.repositories.map((repo, i) => {
-                const query = queries[i];
-                const { token, baseUrl } = providerCreds(config, repo);
-                return (
-                  <RepoGroup
-                    key={repo.id}
-                    selectedUrls={selectedUrls}
-                    onToggleSelect={toggleSelect}
-                    repo={repo}
-                    prs={query?.data?.prs ?? []}
-                    error={query?.data?.error ?? (query?.error ? String(query.error) : null)}
-                    lastUpdated={query?.data?.lastUpdated ?? null}
-                    isLoading={query?.isFetching ?? false}
-                    filter={filter}
-                    search={search}
-                    token={token}
-                    baseUrl={baseUrl}
-                  />
-                );
-              })}
-            </div>
-          </main>
-          {selectedItems.length > 0 && (
-            <SelectionBar items={selectedItems} onClear={clearSelection} />
-          )}
-        </>
-      )}
+        )}
+      </div>
 
       {showSettings && (
         <Settings
           config={config}
+          themeId={themeId}
+          onThemeChange={setThemeId}
           onSave={saveConfig}
           onClose={() => setShowSettings(false)}
           onTestNotification={() => {
             const event = {
               type: "new_pr" as const,
               provider: "github" as const,
-              repo: "sinequa/test",
+              repo: "komitt/test",
               prNumber: 42,
               prTitle: "This is a test notification",
               url: "",
@@ -317,6 +345,36 @@ export default function App() {
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {flash && (
+        <div
+          key={flash.id}
+          role="status"
+          className="kb-toast"
+          style={{
+            position: "absolute",
+            left: "50%",
+            bottom: 24,
+            transform: "translate(-50%,0)",
+            zIndex: 60,
+            display: "flex",
+            alignItems: "center",
+            gap: 16,
+            minHeight: 44,
+            maxWidth: "min(640px, 90vw)",
+            padding: "8px 16px",
+            borderRadius: 10,
+            background: flash.error ? "var(--k-failed-bg)" : "var(--txt)",
+            color: flash.error ? "var(--k-failed-fg)" : "var(--bg)",
+            border: flash.error ? "1px solid var(--k-failed-fg)" : "0",
+            fontSize: 14,
+            fontWeight: 500,
+            boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+          }}
+        >
+          <span style={{ wordBreak: "break-word" }}>{flash.text}</span>
+        </div>
+      )}
     </div>
   );
 }

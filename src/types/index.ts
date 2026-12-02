@@ -79,6 +79,40 @@ export type ReviewDecision =
   | "REVIEW_REQUIRED"
   | null;
 
+export type PipelineState = "passed" | "failed" | "running" | "none";
+
+export type StageStatus = "passed" | "failed" | "running" | "queued" | "skipped";
+
+export interface PipelineStage {
+  name: string;
+  status: StageStatus;
+  durationSecs: number | null;
+}
+
+export type ReviewerStateKind = "approved" | "requested" | "changes_requested";
+
+export interface ReviewerState {
+  login: string;
+  avatarUrl: string;
+  state: ReviewerStateKind;
+}
+
+export interface ActivityEvent {
+  text: string;
+  /** ISO 8601, oldest first in the list. */
+  time: string;
+}
+
+/** What the list query does not carry: fetched when a PR/MR is selected. */
+export interface PrDetail {
+  description: string;
+  pipelineStages: PipelineStage[];
+  reviewers: ReviewerState[];
+  activity: ActivityEvent[];
+}
+
+export type PrAction = "approve" | "merge" | "rebase" | "retry_pipeline" | "mark_ready";
+
 export interface PullRequest {
   number: number;
   title: string;
@@ -95,6 +129,8 @@ export interface PullRequest {
   hasConflicts: boolean;
   /** The latest pipeline / checks on the head commit failed (GitLab `FAILED`, GitHub `FAILURE`/`ERROR`). */
   pipelineFailed: boolean;
+  /** State of the latest pipeline / checks on the head commit. */
+  pipeline: PipelineState;
   author: Reviewer;
   labels: Label[];
   requestedReviewers: Reviewer[];
@@ -151,7 +187,8 @@ export function timeAgo(dateStr: string): string {
 export function matchesFilter(pr: PullRequest, filter: FilterStatus): boolean {
   if (filter === "all") return true;
   if (filter === "approved") return pr.reviewDecision === "APPROVED";
-  if (filter === "pending") return pr.reviewDecision !== "APPROVED";
+  // Pending = not a draft and still waiting for review.
+  if (filter === "pending") return !pr.isDraft && pr.reviewDecision !== "APPROVED";
   if (filter === "mergeable") return pr.mergeable === true;
   if (filter === "conflicts") return pr.hasConflicts;
   return true;

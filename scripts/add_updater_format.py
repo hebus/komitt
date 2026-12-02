@@ -34,19 +34,19 @@ def format_for(key: str, url: str) -> str:
     return APPIMAGE
 
 
-# Updater key -> release asset, as named by tauri-action for the product `pr-dashboard`.
+# Updater key -> release asset, as named by tauri-action for the product `Komitt`.
 # `{v}` is the version without the leading "v".
 ASSETS = {
-    "darwin-x86_64": "pr-dashboard_x64.app.tar.gz",
-    "darwin-x86_64-app": "pr-dashboard_x64.app.tar.gz",
-    "darwin-aarch64": "pr-dashboard_aarch64.app.tar.gz",
-    "darwin-aarch64-app": "pr-dashboard_aarch64.app.tar.gz",
-    "windows-x86_64-nsis": "pr-dashboard_{v}_x64-setup.exe",
-    "windows-x86_64-msi": "pr-dashboard_{v}_x64_en-US.msi",
-    "linux-x86_64": "pr-dashboard_{v}_amd64.AppImage",
-    "linux-x86_64-appimage": "pr-dashboard_{v}_amd64.AppImage",
-    "linux-x86_64-deb": "pr-dashboard_{v}_amd64.deb",
-    "linux-x86_64-rpm": "pr-dashboard-{v}-1.x86_64.rpm",
+    "darwin-x86_64": "Komitt_x64.app.tar.gz",
+    "darwin-x86_64-app": "Komitt_x64.app.tar.gz",
+    "darwin-aarch64": "Komitt_aarch64.app.tar.gz",
+    "darwin-aarch64-app": "Komitt_aarch64.app.tar.gz",
+    "windows-x86_64-nsis": "Komitt_{v}_x64-setup.exe",
+    "windows-x86_64-msi": "Komitt_{v}_x64_en-US.msi",
+    "linux-x86_64": "Komitt_{v}_amd64.AppImage",
+    "linux-x86_64-appimage": "Komitt_{v}_amd64.AppImage",
+    "linux-x86_64-deb": "Komitt_{v}_amd64.deb",
+    "linux-x86_64-rpm": "Komitt-{v}-1.x86_64.rpm",
 }
 
 
