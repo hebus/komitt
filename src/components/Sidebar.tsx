@@ -21,6 +21,7 @@ import { KomittLoader } from "./Logo";
 import { GripVertical } from "lucide-react";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
+import { useStoredFlags } from "../hooks/useStoredFlags";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -172,9 +173,10 @@ export function Sidebar({
 }: Props) {
   const reorder = useReorder(wide ? onReorderRepos : undefined);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  // Folded target branches, keyed `${repoId}/${branch}`; kept here so they survive a filter change.
-  const [foldedBranches, setFoldedBranches] = useState<Record<string, boolean>>({});
+  // Folded repositories (by id) and target branches (`${repoId}/${branch}`). Kept here so they
+  // survive a filter change, and stored so they come back at the next launch.
+  const [collapsed, toggleCollapsed] = useStoredFlags("komitt.folded.repos");
+  const [foldedBranches, toggleFoldedBranch] = useStoredFlags("komitt.folded.branches");
 
   // The sidebar is never narrower than the tab control: it measures the tabs'
   // natural width (buttons + gaps + padding + the row's own padding) and grows
@@ -511,11 +513,9 @@ export function Sidebar({
                     state={r}
                     shown={r.shown}
                     collapsed={!!collapsed[r.repo.id]}
-                    onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
+                    onToggle={() => toggleCollapsed(r.repo.id)}
                     branchFolded={(branch) => !!foldedBranches[`${r.repo.id}/${branch}`]}
-                    onToggleBranch={(branch) =>
-                      setFoldedBranches((f) => ({ ...f, [`${r.repo.id}/${branch}`]: !f[`${r.repo.id}/${branch}`] }))
-                    }
+                    onToggleBranch={(branch) => toggleFoldedBranch(`${r.repo.id}/${branch}`)}
                     selectedKey={selectedKey}
                     onSelect={onSelect}
                     card={wide}
