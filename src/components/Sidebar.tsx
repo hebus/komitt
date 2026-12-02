@@ -173,6 +173,8 @@ export function Sidebar({
   const reorder = useReorder(wide ? onReorderRepos : undefined);
   const searchRef = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Folded target branches, keyed `${repoId}/${branch}`; kept here so they survive a filter change.
+  const [foldedBranches, setFoldedBranches] = useState<Record<string, boolean>>({});
 
   // The sidebar is never narrower than the tab control: it measures the tabs'
   // natural width (buttons + gaps + padding + the row's own padding) and grows
@@ -510,6 +512,10 @@ export function Sidebar({
                     shown={r.shown}
                     collapsed={!!collapsed[r.repo.id]}
                     onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
+                    branchFolded={(branch) => !!foldedBranches[`${r.repo.id}/${branch}`]}
+                    onToggleBranch={(branch) =>
+                      setFoldedBranches((f) => ({ ...f, [`${r.repo.id}/${branch}`]: !f[`${r.repo.id}/${branch}`] }))
+                    }
                     selectedKey={selectedKey}
                     onSelect={onSelect}
                     card={wide}
@@ -712,11 +718,16 @@ function RepoSection({
   hidden,
   card,
   drag,
+  branchFolded,
+  onToggleBranch,
 }: {
   state: RepoState;
   shown: Item[];
   collapsed: boolean;
   onToggle: () => void;
+  /** Whether a target branch of this repository is folded, and how to flip it. */
+  branchFolded: (branch: string) => boolean;
+  onToggleBranch: (branch: string) => void;
   selectedKey: string | null;
   onSelect: (key: string) => void;
   hidden: boolean;
@@ -874,38 +885,93 @@ function RepoSection({
               {error}
             </div>
           )}
-          {branches.map((b) => (
-            <div key={b.name}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  height: 36,
-                  padding: "0 14px 0 20px",
-                  background: "var(--side)",
-                  borderTop: "1px solid var(--line)",
-                  borderBottom: "1px solid var(--line)",
-                }}
-              >
-                <svg {...svgProps} width={14} height={14} style={{ ...svgProps.style, color: "var(--purple)" }}>
-                  <path d="M6 3v12" />
-                  <circle cx="18" cy="6" r="3" />
-                  <circle cx="6" cy="18" r="3" />
-                  <path d="M18 9a9 9 0 0 1-9 9" />
-                </svg>
-                <span className="kb-mono" style={{ fontSize: 12, fontWeight: 500, color: "var(--purple)" }}>
-                  {b.name}
-                </span>
-                <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)" }}>
-                  {b.items.length}
-                </span>
+          {branches.map((b) => {
+            const folded = branchFolded(b.name);
+            return (
+              <div key={b.name}>
+                {/* The target branch folds its pull requests; the count stays pinned to the right. */}
+                <button
+                  className="kb-row"
+                  aria-expanded={!folded}
+                  onClick={() => onToggleBranch(b.name)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    width: "100%",
+                    height: 36,
+                    padding: "0 14px 0 14px",
+                    background: "var(--side)",
+                    border: 0,
+                    borderTop: "1px solid var(--line)",
+                    borderBottom: "1px solid var(--line)",
+                    color: "inherit",
+                    textAlign: "left",
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                  }}
+                >
+                  <svg
+                    {...svgProps}
+                    width={14}
+                    height={14}
+                    style={{
+                      ...svgProps.style,
+                      color: "var(--sub2)",
+                      transform: folded ? "rotate(-90deg)" : "rotate(0deg)",
+                      transition: "transform .3s ease",
+                    }}
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                  <svg {...svgProps} width={14} height={14} style={{ ...svgProps.style, color: "var(--purple)" }}>
+                    <path d="M6 3v12" />
+                    <circle cx="18" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <path d="M18 9a9 9 0 0 1-9 9" />
+                  </svg>
+                  <span
+                    className="kb-mono"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: "var(--purple)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {b.name}
+                  </span>
+                  <span className="kb-mono" style={{ flex: "none", fontSize: 12, color: "var(--sub)" }}>
+                    {b.items.length}
+                  </span>
+                </button>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateRows: folded ? "0fr" : "1fr",
+                    transition: "grid-template-rows .3s cubic-bezier(.4,0,.2,1)",
+                  }}
+                >
+                  <div
+                    style={{
+                      overflow: "hidden",
+                      minHeight: 0,
+                      visibility: folded ? "hidden" : "visible",
+                      transition: `visibility 0s linear ${folded ? ".3s" : "0s"}`,
+                    }}
+                  >
+                    {b.items.map((item) => (
+                      <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
+                    ))}
+                  </div>
+                </div>
               </div>
-              {b.items.map((item) => (
-                <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
-              ))}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
