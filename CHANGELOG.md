@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.20](https://github.com/hebus/komitt/compare/v0.1.19...v0.1.20) (2026-12-02)
+
+
+### Features
+
+* **api:** PR detail, PR actions and signed-in user for GitHub and GitLab ([51816f7](https://github.com/hebus/komitt/commit/51816f75ef03a0876938e291fd052bf5446d7297))
+* **config:** import the settings of the pre-Komitt install on first launch ([f6ae65d](https://github.com/hebus/komitt/commit/f6ae65d3401d69ff2ee4c5a58b8167c04e10b532))
+* Komitt redesign (dashboard, split view, PR detail and actions) ([35010e8](https://github.com/hebus/komitt/commit/35010e8f90b08c65407fbccd01b1c9c744c43a26))
+* **ui:** dashboard and split view with PR detail and actions ([c258d1b](https://github.com/hebus/komitt/commit/c258d1b30b24b6cd7d58267de78b0dad2ba2c02e))
+* **ui:** Komitt design foundations ([44ac3ad](https://github.com/hebus/komitt/commit/44ac3ade43fa6651382b8f59acadb542ab5afde2))
+
 ## [0.1.19](https://github.com/hebus/komitt/compare/v0.1.18...v0.1.19) (2026-11-26)
 
 
