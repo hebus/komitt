@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { FilterStatus, RepositoryConfig } from "../types";
 import { prTerm, timeAgo } from "../types";
@@ -18,6 +18,10 @@ import type { Item } from "../lib/pr";
 import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
 import { KomittLoader } from "./Logo";
+import { GripVertical } from "lucide-react";
+import { ReorderGhost } from "./ReorderGhost";
+import { useReorder } from "../hooks/useReorder";
+import { useStoredFlags } from "../hooks/useStoredFlags";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -143,6 +147,8 @@ interface Props {
   wide: boolean;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
+  /** Wide list only: a repository card was dropped onto another one (drag and drop). */
+  onReorderRepos?: (fromId: string, toId: string) => void;
 }
 
 export function Sidebar({
@@ -163,9 +169,14 @@ export function Sidebar({
   firstLoad,
   wide,
   setupNotice,
+  onReorderRepos,
 }: Props) {
+  const reorder = useReorder(wide ? onReorderRepos : undefined);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Folded repositories (by id) and target branches (`${repoId}/${branch}`). Kept here so they
+  // survive a filter change, and stored so they come back at the next launch.
+  const [collapsed, toggleCollapsed] = useStoredFlags("komitt.folded.repos");
+  const [foldedBranches, toggleFoldedBranch] = useStoredFlags("komitt.folded.branches");
 
   // The sidebar is never narrower than the tab control: it measures the tabs'
   // natural width (buttons + gaps + padding + the row's own padding) and grows
@@ -455,42 +466,67 @@ export function Sidebar({
         style={
           wide
             ? {
-                // As many 440px columns as fit, but only as many as there are cards: auto-fit collapses the
-                // empty tracks so justify-content centres the real columns. Each card keeps its own height.
+                // Bento: as many 440px columns as fit, but only as many as there are cards (auto-fit
+                // collapses the empty tracks so justify-content centres the real columns). Each card
+                // keeps its own height and the next one lands in the shortest column (see MasonryCell).
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 440px))",
+                gridAutoRows: LANE_UNIT,
+                gridAutoFlow: "row dense",
                 justifyContent: "center",
                 alignContent: "start",
-                alignItems: "start",
-                gap: 20,
-                padding: "8px 16px",
+                columnGap: 20,
+                rowGap: 0,
+                padding: "8px 16px 0",
+                // Every cell reserves LANE_GAP below itself; the last one needs none.
+                marginBottom: -LANE_GAP,
               }
             : undefined
         }
       >
         {setupNotice ? (
-          <div style={{ gridColumn: "1 / -1" }}>{setupNotice}</div>
+          <MasonryCell enabled={wide} full>
+            {setupNotice}
+          </MasonryCell>
         ) : firstLoad ? (
-          <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "center", padding: "64px 0" }}>
-            <KomittLoader size={96} />
-          </div>
+          <MasonryCell enabled={wide} full>
+            <div style={{ display: "flex", justifyContent: "center", padding: "64px 0" }}>
+              <KomittLoader size={96} />
+            </div>
+          </MasonryCell>
         ) : (
           <>
-            {visible.map((r) => (
-              <RepoSection
-                key={r.repo.id}
-                state={r}
-                shown={r.shown}
-                collapsed={!!collapsed[r.repo.id]}
-                onToggle={() => setCollapsed((c) => ({ ...c, [r.repo.id]: !c[r.repo.id] }))}
-                selectedKey={selectedKey}
-                onSelect={onSelect}
-                card={wide}
-                hidden={hasFilters && r.shown.length === 0 && !r.error}
-              />
-            ))}
+            {visible.map((r) => {
+              const hidden = hasFilters && r.shown.length === 0 && !r.error;
+              return (
+                <MasonryCell key={r.repo.id} enabled={wide} hidden={hidden} reorderId={onReorderRepos ? r.repo.id : undefined}>
+                  <RepoSection
+                    drag={
+                      wide && onReorderRepos
+                        ? {
+                            dragging: reorder.dragId === r.repo.id,
+                            over: reorder.overId === r.repo.id,
+                            handleProps: reorder.handleProps(r.repo.id, r.label),
+                          }
+                        : undefined
+                    }
+                    state={r}
+                    shown={r.shown}
+                    collapsed={!!collapsed[r.repo.id]}
+                    onToggle={() => toggleCollapsed(r.repo.id)}
+                    branchFolded={(branch) => !!foldedBranches[`${r.repo.id}/${branch}`]}
+                    onToggleBranch={(branch) => toggleFoldedBranch(`${r.repo.id}/${branch}`)}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                    card={wide}
+                    hidden={hidden}
+                  />
+                </MasonryCell>
+              );
+            })}
             {!hasAny && repos.every((r) => !r.error) && (
-              <div style={{ gridColumn: "1 / -1", padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
+              <MasonryCell enabled={wide} full>
+              <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
                 <div style={{ fontWeight: 600, color: "var(--txt)", marginBottom: 6, fontSize: 15 }}>
                   {hasFilters ? "No pull requests match" : "Nothing to review"}
                 </div>
@@ -520,12 +556,15 @@ export function Sidebar({
                   </button>
                 )}
               </div>
+              </MasonryCell>
             )}
           </>
         )}
       </div>
       </div>
       </div>
+
+      <ReorderGhost drag={reorder.ghost} />
 
       {/* Footer */}
       <div
@@ -616,6 +655,59 @@ export function Avatar({ login, size = 16, fontSize }: { login: string; size?: n
   );
 }
 
+/** Bento layout: row unit and gap of the masonry grid on the wide dashboard. */
+const LANE_UNIT = 4;
+const LANE_GAP = 20;
+
+/** One cell of the wide dashboard's masonry grid. `display: grid-lanes` is not shipped in WebView2
+ *  yet, so this does the same job: the grid has tiny implicit rows, each cell spans as many as its
+ *  measured height needs, and `row dense` auto-flow drops the next cell in the shortest column.
+ *  In the sidebar layout the cell is transparent (`display: contents`). */
+function MasonryCell({
+  enabled,
+  hidden = false,
+  full = false,
+  reorderId,
+  children,
+}: {
+  enabled: boolean;
+  hidden?: boolean;
+  /** Spans every column (setup notice, loader, empty state). */
+  full?: boolean;
+  /** Makes the cell a drop target for drag-and-drop reordering (see useReorder). */
+  reorderId?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [span, setSpan] = useState(1);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || hidden || !el) return;
+    const measure = () => setSpan(Math.max(1, Math.ceil((el.getBoundingClientRect().height + LANE_GAP) / LANE_UNIT)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [enabled, hidden]);
+
+  if (!enabled) return <div style={{ display: "contents" }}>{children}</div>;
+  return (
+    <div
+      ref={ref}
+      data-reorder-id={reorderId}
+      style={{
+        display: hidden ? "none" : undefined,
+        alignSelf: "start",
+        gridColumn: full ? "1 / -1" : undefined,
+        gridRowEnd: `span ${span}`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 function RepoSection({
   state,
   shown,
@@ -625,16 +717,24 @@ function RepoSection({
   onSelect,
   hidden,
   card,
+  drag,
+  branchFolded,
+  onToggleBranch,
 }: {
   state: RepoState;
   shown: Item[];
   collapsed: boolean;
   onToggle: () => void;
+  /** Whether a target branch of this repository is folded, and how to flip it. */
+  branchFolded: (branch: string) => boolean;
+  onToggleBranch: (branch: string) => void;
   selectedKey: string | null;
   onSelect: (key: string) => void;
   hidden: boolean;
   /** Wide list: the repository is a rounded card on the page background. */
   card: boolean;
+  /** Wide list: the header is the drag handle. `over` marks the card the pointer would drop onto. */
+  drag?: { dragging: boolean; over: boolean; handleProps: ReturnType<ReturnType<typeof useReorder>["handleProps"]> };
 }) {
   if (hidden) return null;
   const { repo, label, items, error, lastUpdated, loading } = state;
@@ -658,6 +758,10 @@ function RepoSection({
         // container, which would stop the repository header below from sticking.
         overflow: card ? "clip" : "visible",
         background: card ? "var(--side)" : "transparent",
+        // Drag and drop: the grabbed card fades, the one it would swap with is outlined.
+        opacity: drag?.dragging ? 0.4 : 1,
+        boxShadow: drag?.over ? "0 0 0 2px var(--verm)" : "0 0 0 2px transparent",
+        transition: "opacity .15s ease, box-shadow .15s ease",
       }}
     >
       {/* Sticky: the repository name (and its status bar) stays visible while its list scrolls. */}
@@ -675,6 +779,8 @@ function RepoSection({
           className="kb-row"
           aria-expanded={!collapsed}
           onClick={onToggle}
+          title={drag ? "Click to fold · drag to reorder" : undefined}
+          {...drag?.handleProps}
           style={{
             display: "flex",
             alignItems: "center",
@@ -688,7 +794,8 @@ function RepoSection({
             textAlign: "left",
             fontFamily: "inherit",
             fontSize: 14,
-            cursor: "pointer",
+            cursor: drag ? "grab" : "pointer",
+            touchAction: drag ? "none" : undefined,
           }}
         >
           <svg
@@ -722,6 +829,7 @@ function RepoSection({
           <span style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
             {loading && !lastUpdated ? "…" : lastUpdated ? timeAgo(lastUpdated) : ""}
           </span>
+          {drag && <GripVertical size={14} className="kb-grip" aria-hidden="true" />}
         </button>
         <div
           role="img"
@@ -777,38 +885,93 @@ function RepoSection({
               {error}
             </div>
           )}
-          {branches.map((b) => (
-            <div key={b.name}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  height: 36,
-                  padding: "0 14px 0 20px",
-                  background: "var(--side)",
-                  borderTop: "1px solid var(--line)",
-                  borderBottom: "1px solid var(--line)",
-                }}
-              >
-                <svg {...svgProps} width={14} height={14} style={{ ...svgProps.style, color: "var(--purple)" }}>
-                  <path d="M6 3v12" />
-                  <circle cx="18" cy="6" r="3" />
-                  <circle cx="6" cy="18" r="3" />
-                  <path d="M18 9a9 9 0 0 1-9 9" />
-                </svg>
-                <span className="kb-mono" style={{ fontSize: 12, fontWeight: 500, color: "var(--purple)" }}>
-                  {b.name}
-                </span>
-                <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)" }}>
-                  {b.items.length}
-                </span>
+          {branches.map((b) => {
+            const folded = branchFolded(b.name);
+            return (
+              <div key={b.name}>
+                {/* The target branch folds its pull requests; the count stays pinned to the right. */}
+                <button
+                  className="kb-row"
+                  aria-expanded={!folded}
+                  onClick={() => onToggleBranch(b.name)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    width: "100%",
+                    height: 36,
+                    padding: "0 14px 0 14px",
+                    background: "var(--side)",
+                    border: 0,
+                    borderTop: "1px solid var(--line)",
+                    borderBottom: "1px solid var(--line)",
+                    color: "inherit",
+                    textAlign: "left",
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                  }}
+                >
+                  <svg
+                    {...svgProps}
+                    width={14}
+                    height={14}
+                    style={{
+                      ...svgProps.style,
+                      color: "var(--sub2)",
+                      transform: folded ? "rotate(-90deg)" : "rotate(0deg)",
+                      transition: "transform .3s ease",
+                    }}
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                  <svg {...svgProps} width={14} height={14} style={{ ...svgProps.style, color: "var(--purple)" }}>
+                    <path d="M6 3v12" />
+                    <circle cx="18" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <path d="M18 9a9 9 0 0 1-9 9" />
+                  </svg>
+                  <span
+                    className="kb-mono"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: "var(--purple)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {b.name}
+                  </span>
+                  <span className="kb-mono" style={{ flex: "none", fontSize: 12, color: "var(--sub)" }}>
+                    {b.items.length}
+                  </span>
+                </button>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateRows: folded ? "0fr" : "1fr",
+                    transition: "grid-template-rows .3s cubic-bezier(.4,0,.2,1)",
+                  }}
+                >
+                  <div
+                    style={{
+                      overflow: "hidden",
+                      minHeight: 0,
+                      visibility: folded ? "hidden" : "visible",
+                      transition: `visibility 0s linear ${folded ? ".3s" : "0s"}`,
+                    }}
+                  >
+                    {b.items.map((item) => (
+                      <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
+                    ))}
+                  </div>
+                </div>
               </div>
-              {b.items.map((item) => (
-                <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
-              ))}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

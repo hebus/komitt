@@ -120,6 +120,15 @@ body {
   margin-bottom: 8px;
 }
 
+/* Drag grip on a repository card header: only shows when the header is hovered. */
+.kb-grip {
+  flex: none;
+  color: var(--sub);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.kb-row:hover .kb-grip { opacity: 0.7; }
+
 .kb-card {
   list-style: none;
   margin: 0;
@@ -177,6 +186,10 @@ body {
 .kb-md a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .kb-md a:hover { color: var(--verm); }
 .kb-md ul, .kb-md ol { padding-left: 24px; }
+/* Tailwind's preflight strips list markers; give them back inside rendered Markdown. */
+.kb-md ul { list-style: disc; }
+.kb-md ol { list-style: decimal; }
+.kb-md ul ul { list-style: circle; }
 .kb-md li + li { margin-top: 4px; }
 .kb-md li > p { margin: 0; }
 .kb-md ul.contains-task-list { list-style: none; padding-left: 4px; }
