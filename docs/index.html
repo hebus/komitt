@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Komitt — every pull request, one calm window</title>
+<meta name="description" content="Komitt is a desktop app that gathers the pull requests and merge requests of your GitHub and GitLab repositories in one place: review, approve, merge and rebase without opening a browser tab.">
+<meta property="og:title" content="Komitt — every pull request, one calm window">
+<meta property="og:description" content="A desktop dashboard for GitHub and GitLab pull requests and merge requests.">
+<meta property="og:image" content="https://hebus.github.io/komitt/assets/dashboard-dark.webp">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<style>
+:root {
+  --bg: #0a0a0b; --side: #121214; --line: #232326; --raised: #1c1c1f;
+  --txt: #f4f4f5; --sub: #a0a0a8; --verm: #ff5a3c; --on-verm: #0a0a0b;
+  --shadow: 0 30px 80px -20px rgba(0,0,0,.7);
+}
+:root[data-theme="light"] {
+  --bg: #f4f3ef; --side: #ffffff; --line: #e3e1da; --raised: #efede7;
+  --txt: #17171b; --sub: #5b5b64; --verm: #d93a1e; --on-verm: #ffffff;
+  --shadow: 0 30px 80px -24px rgba(23,23,27,.35);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f3ef; --side: #ffffff; --line: #e3e1da; --raised: #efede7;
+    --txt: #17171b; --sub: #5b5b64; --verm: #d93a1e; --on-verm: #ffffff;
+    --shadow: 0 30px 80px -24px rgba(23,23,27,.35);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--txt);
+  font: 16px/1.6 Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+header.nav { display: flex; align-items: center; gap: 24px; padding: 20px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; letter-spacing: -.01em; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; }
+.nav .spacer { flex: 1; }
+.nav a.link { color: var(--sub); text-decoration: none; font-size: 14px; }
+.nav a.link:hover { color: var(--txt); }
+@media (max-width: 640px) { .nav a.link { display: none; } header.nav { gap: 12px; } }
+.themebtn {
+  border: 1px solid var(--line); background: var(--side); color: var(--txt);
+  border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.themebtn:hover { background: var(--raised); }
+
+.hero { text-align: center; padding: 72px 0 40px; }
+.hero h1 {
+  font-size: clamp(36px, 6vw, 64px); line-height: 1.05; letter-spacing: -.035em;
+  margin: 0 auto 20px; max-width: 14em; font-weight: 800;
+}
+.hero h1 em { font-style: normal; color: var(--verm); }
+.hero p.lead { color: var(--sub); font-size: clamp(17px, 2vw, 20px); max-width: 38em; margin: 0 auto 32px; }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px;
+  font-weight: 600; text-decoration: none; border: 1px solid var(--line); background: var(--side);
+}
+.btn:hover { background: var(--raised); }
+.btn.primary { background: var(--verm); border-color: var(--verm); color: var(--on-verm); }
+.btn.primary:hover { filter: brightness(1.08); background: var(--verm); }
+.hint { color: var(--sub); font-size: 13px; margin-top: 14px; }
+
+.shot { margin: 40px auto 0; }
+.shot figure { margin: 0; }
+.frame {
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  box-shadow: var(--shadow); background: var(--side); line-height: 0;
+}
+.frame img { width: 100%; height: auto; display: block; }
+/* Default (no explicit choice): follow the OS. An explicit choice wins. */
+.frame img.dark-only { display: block; }
+.frame img.light-only { display: none; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .frame img.dark-only { display: none; }
+  :root:not([data-theme]) .frame img.light-only { display: block; }
+}
+:root[data-theme="dark"] .frame img.dark-only { display: block; }
+:root[data-theme="dark"] .frame img.light-only { display: none; }
+:root[data-theme="light"] .frame img.dark-only { display: none; }
+:root[data-theme="light"] .frame img.light-only { display: block; }
+figcaption { color: var(--sub); font-size: 14px; text-align: center; margin-top: 14px; }
+
+section { padding: 72px 0 0; }
+section h2 { font-size: clamp(26px, 3.6vw, 38px); letter-spacing: -.025em; line-height: 1.15; margin: 0 0 12px; text-align: center; }
+section p.sub { color: var(--sub); text-align: center; max-width: 36em; margin: 0 auto 40px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { border: 1px solid var(--line); background: var(--side); border-radius: 14px; padding: 22px; }
+.card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--sub); font-size: 15px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--verm); margin-right: 8px; }
+
+.split { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
+@media (min-width: 900px) { .split { grid-template-columns: 5fr 7fr; } .split.rev { grid-template-columns: 7fr 5fr; } .split.rev .text { order: 2; } }
+.split .text h2, .split .text p.sub { text-align: left; margin-left: 0; }
+.split .text p.sub { margin-bottom: 0; }
+
+.steps { counter-reset: s; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.steps .card { counter-increment: s; }
+.steps .card::before {
+  content: counter(s); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--verm); color: var(--on-verm); font-weight: 700; font-size: 14px; margin-bottom: 12px;
+}
+code { font: 13px "JetBrains Mono", ui-monospace, Consolas, monospace; background: var(--raised); padding: 2px 6px; border-radius: 5px; }
+
+footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--sub); font-size: 14px; }
+footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+footer .spacer { flex: 1; }
+footer a { text-decoration: none; }
+footer a:hover { color: var(--txt); }
+:focus-visible { outline: 2px solid var(--verm); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<script>
+  try {
+    var t = localStorage.getItem("komitt-site-theme");
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="28" height="28">Komitt</a>
+    <span class="spacer"></span>
+    <a class="link" href="#features">Features</a>
+    <a class="link" href="#start">Get started</a>
+    <a class="link" href="https://github.com/hebus/komitt">GitHub</a>
+    <button class="themebtn" id="themebtn" type="button" aria-label="Switch between dark and light theme">Theme</button>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <h1>Every pull request. <em>One calm window.</em></h1>
+      <p class="lead">Komitt is a desktop app that gathers the pull requests and merge requests of your GitHub and GitLab repositories in one place, so you can review, approve, merge and rebase without juggling browser tabs.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/hebus/komitt/releases/latest">Download Komitt</a>
+        <a class="btn" href="https://github.com/hebus/komitt">View on GitHub</a>
+      </div>
+      <p class="hint">Windows, macOS and Linux · built with Tauri, so it stays small and fast</p>
+    </div>
+
+    <div class="shot">
+      <figure>
+        <div class="frame">
+          <img class="dark-only" src="assets/dashboard-dark.webp" width="2880" height="1800" alt="Komitt dashboard in dark mode: three repositories side by side, pull requests grouped by target branch with status badges.">
+          <img class="light-only" src="assets/dashboard-light.webp" width="2880" height="1800" alt="Komitt dashboard in light mode: three repositories side by side, pull requests grouped by target branch with status badges.">
+        </div>
+        <figcaption>The dashboard: all your repositories at a glance. The data shown is fictional.</figcaption>
+      </figure>
+    </div>
+
+    <section id="features">
+      <h2>Built for people who live in review</h2>
+      <p class="sub">Everything that matters about a pull request is visible before you open it.</p>
+      <div class="grid">
+        <div class="card"><h3><span class="dot"></span>GitHub and GitLab</h3><p>GitHub, GitHub Enterprise and self-hosted GitLab side by side, each with its own token.</p></div>
+        <div class="card"><h3><span class="dot"></span>Status at a glance</h3><p>Running, failed, mergeable, conflicts, draft: one badge per pull request, and a health bar per repository.</p></div>
+        <div class="card"><h3><span class="dot"></span>Grouped by target branch</h3><p><code>develop</code>, then <code>release/x</code> by version, so maintenance branches never get lost.</p></div>
+        <div class="card"><h3><span class="dot"></span>Act from the app</h3><p>Approve, merge, rebase, retry a pipeline or mark a draft as ready, with a confirmation before anything is merged.</p></div>
+        <div class="card"><h3><span class="dot"></span>Fast to search and filter</h3><p>Filter by Conflicts, Pending, Mergeable or Approved, or press <code>Ctrl K</code> to search across every repository.</p></div>
+        <div class="card"><h3><span class="dot"></span>Dark and light</h3><p>A theme selector in Settings, applied before the first paint so the window never flashes.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="split">
+        <div class="text">
+          <h2>Open one, keep the list</h2>
+          <p class="sub">Selecting a pull request slides its detail in next to the list: pipeline stages, reviewers, labels and the rendered description. Go back and the dashboard returns, with nothing lost.</p>
+        </div>
+        <figure>
+          <div class="frame">
+            <img class="dark-only" src="assets/detail-dark.webp" width="2880" height="1800" alt="Komitt split view in dark mode: the list on the left, a merge request with its pipeline stages, reviewers and Markdown description on the right.">
+            <img class="light-only" src="assets/detail-light.webp" width="2880" height="1800" alt="Komitt split view in light mode: the list on the left, a merge request with its pipeline stages, reviewers and Markdown description on the right.">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="start">
+      <h2>Up and running in a minute</h2>
+      <p class="sub">No account, no server: Komitt talks directly to your Git host from your machine.</p>
+      <div class="steps">
+        <div class="card"><h3>Download</h3><p>Grab the installer for your system from the <a href="https://github.com/hebus/komitt/releases/latest">latest release</a>: <code>.exe</code>, <code>.msi</code>, <code>.dmg</code>, <code>.deb</code>, <code>.rpm</code> or <code>.AppImage</code>.</p></div>
+        <div class="card"><h3>Add a token</h3><p>Open Settings and paste a personal access token for GitHub or GitLab. It stays on your computer.</p></div>
+        <div class="card"><h3>Pick repositories</h3><p>Add the repositories you care about. They appear on the dashboard right away and refresh on their own.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="24" height="24">Komitt</a>
+    <span class="spacer"></span>
+    <a href="https://github.com/hebus/komitt/releases">Releases</a>
+    <a href="https://github.com/hebus/komitt/blob/develop/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/hebus/komitt/issues">Issues</a>
+    <a href="https://github.com/hebus/komitt">Source</a>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById("themebtn");
+    function current() {
+      var set = root.getAttribute("data-theme");
+      if (set) return set;
+      return window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    function label() { btn.textContent = current() === "dark" ? "Light theme" : "Dark theme"; }
+    btn.addEventListener("click", function () {
+      var next = current() === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("komitt-site-theme", next); } catch (e) {}
+      label();
+    });
+    label();
+  })();
+</script>
+</body>
+</html>
