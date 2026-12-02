@@ -43,7 +43,7 @@ export default function App() {
   const [flash, setFlash] = useState<ActionToastState | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const { config, loading, saveConfig } = useConfig();
+  const { config, loading, saveConfig, reorderRepositories } = useConfig();
   // The splash in index.html keeps the loader on screen until the config is in.
   useEffect(() => {
     if (!loading) hideSplash();
@@ -304,6 +304,7 @@ export default function App() {
           firstLoad={firstLoad}
           wide={wide}
           setupNotice={setupNotice}
+          onReorderRepos={reorderRepositories}
         />
         {selected && (
           <DetailView

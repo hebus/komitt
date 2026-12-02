@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { X, Plus, Trash2, Eye, EyeOff, Settings as SettingsIcon, Bell, CheckCircle } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Settings as SettingsIcon, Bell, CheckCircle } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
 import { THEMES } from "../lib/themes";
+import { reorderById } from "../lib/reorder";
+import { useReorder } from "../hooks/useReorder";
 import { ProviderIcon } from "./ProviderIcon";
+import { ReorderGhost } from "./ReorderGhost";
 
 const DEFAULT_GITLAB_NAMESPACE = "sinequa/rnd";
 
@@ -73,10 +76,15 @@ function AppearanceSection({
 
 function RepoInput({
   repo,
+  rank,
+  drag,
   onUpdate,
   onRemove,
 }: {
   repo: RepositoryConfig;
+  /** 1-based position: the order of importance, first is shown top left on the dashboard. */
+  rank: number;
+  drag: { dragging: boolean; over: boolean; handleProps: ReturnType<ReturnType<typeof useReorder>["handleProps"]> };
   onUpdate: (r: RepositoryConfig) => void;
   onRemove: () => void;
 }) {
@@ -95,7 +103,26 @@ function RepoInput({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div
+      data-reorder-id={repo.id}
+      className="flex items-center gap-2 rounded"
+      style={{
+        opacity: drag.dragging ? 0.4 : 1,
+        boxShadow: drag.over ? "0 0 0 2px var(--verm)" : "0 0 0 2px transparent",
+        transition: "opacity .15s ease, box-shadow .15s ease",
+      }}
+    >
+      <button
+        type="button"
+        {...drag.handleProps}
+        aria-label="Drag to reorder"
+        title="Drag to reorder"
+        className="shrink-0 -mr-1 p-0.5 rounded text-[var(--c-text-muted)] hover:text-[var(--c-text)] cursor-grab"
+        style={{ touchAction: "none" }}
+      >
+        <GripVertical size={14} />
+      </button>
+      <span className="shrink-0 w-4 text-right text-xs font-mono text-[var(--c-text-subtle)]">{rank}</span>
       <button
         type="button"
         onClick={toggleProvider}
@@ -110,7 +137,7 @@ function RepoInput({
         placeholder={isGitlab ? "namespace" : "owner"}
         value={repo.owner}
         onChange={(e) => onUpdate({ ...repo, owner: e.target.value })}
-        className={`w-28 ${inputCls}`}
+        className={`w-28 shrink-0 ${inputCls}`}
       />
       <span className="text-[var(--c-text-muted)]">/</span>
       <input
@@ -118,18 +145,19 @@ function RepoInput({
         placeholder="repo"
         value={repo.name}
         onChange={(e) => onUpdate({ ...repo, name: e.target.value })}
-        className={`flex-1 ${inputCls}`}
+        className={`flex-1 min-w-0 ${inputCls}`}
       />
       <input
         type="text"
         placeholder="Label (optional)"
         value={repo.label ?? ""}
         onChange={(e) => onUpdate({ ...repo, label: e.target.value || undefined })}
-        className={`w-28 ${inputCls}`}
+        className={`w-28 shrink-0 ${inputCls}`}
       />
       <button
         onClick={onRemove}
-        className="text-[var(--c-text-muted)] hover:text-[var(--c-red)] transition-colors"
+        aria-label="Remove repository"
+        className="shrink-0 text-[var(--c-text-muted)] hover:text-[var(--c-red)] transition-colors"
       >
         <Trash2 size={14} />
       </button>
@@ -256,6 +284,10 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
     }));
   }
 
+  const reorder = useReorder((fromId, toId) =>
+    setLocal((c) => ({ ...c, repositories: reorderById(c.repositories, fromId, toId) })),
+  );
+
   function removeRepo(id: string) {
     setLocal((c) => ({
       ...c,
@@ -370,10 +402,21 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
               </p>
             ) : (
               <div className="flex flex-col gap-2">
-                {local.repositories.map((repo) => (
+                {local.repositories.length > 1 && (
+                  <p className="text-xs text-[var(--c-text-subtle)]">
+                    Order of importance: the first repository comes first on the dashboard. Drag a row, or a card on the dashboard, to reorder.
+                  </p>
+                )}
+                {local.repositories.map((repo, i) => (
                   <RepoInput
                     key={repo.id}
                     repo={repo}
+                    rank={i + 1}
+                    drag={{
+                      dragging: reorder.dragId === repo.id,
+                      over: reorder.overId === repo.id,
+                      handleProps: reorder.handleProps(repo.id, repo.label || `${repo.owner}/${repo.name}`),
+                    }}
                     onUpdate={(r) => updateRepo(repo.id, r)}
                     onRemove={() => removeRepo(repo.id)}
                   />
@@ -382,6 +425,8 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
             )}
           </div>
         </div>
+
+        <ReorderGhost drag={reorder.ghost} />
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-[var(--c-border)]">
           <button

@@ -18,6 +18,9 @@ import type { Item } from "../lib/pr";
 import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
 import { KomittLoader } from "./Logo";
+import { GripVertical } from "lucide-react";
+import { ReorderGhost } from "./ReorderGhost";
+import { useReorder } from "../hooks/useReorder";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -143,6 +146,8 @@ interface Props {
   wide: boolean;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
+  /** Wide list only: a repository card was dropped onto another one (drag and drop). */
+  onReorderRepos?: (fromId: string, toId: string) => void;
 }
 
 export function Sidebar({
@@ -163,7 +168,9 @@ export function Sidebar({
   firstLoad,
   wide,
   setupNotice,
+  onReorderRepos,
 }: Props) {
+  const reorder = useReorder(wide ? onReorderRepos : undefined);
   const searchRef = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -488,8 +495,17 @@ export function Sidebar({
             {visible.map((r) => {
               const hidden = hasFilters && r.shown.length === 0 && !r.error;
               return (
-                <MasonryCell key={r.repo.id} enabled={wide} hidden={hidden}>
+                <MasonryCell key={r.repo.id} enabled={wide} hidden={hidden} reorderId={onReorderRepos ? r.repo.id : undefined}>
                   <RepoSection
+                    drag={
+                      wide && onReorderRepos
+                        ? {
+                            dragging: reorder.dragId === r.repo.id,
+                            over: reorder.overId === r.repo.id,
+                            handleProps: reorder.handleProps(r.repo.id, r.label),
+                          }
+                        : undefined
+                    }
                     state={r}
                     shown={r.shown}
                     collapsed={!!collapsed[r.repo.id]}
@@ -541,6 +557,8 @@ export function Sidebar({
       </div>
       </div>
       </div>
+
+      <ReorderGhost drag={reorder.ghost} />
 
       {/* Footer */}
       <div
@@ -643,12 +661,15 @@ function MasonryCell({
   enabled,
   hidden = false,
   full = false,
+  reorderId,
   children,
 }: {
   enabled: boolean;
   hidden?: boolean;
   /** Spans every column (setup notice, loader, empty state). */
   full?: boolean;
+  /** Makes the cell a drop target for drag-and-drop reordering (see useReorder). */
+  reorderId?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -668,6 +689,7 @@ function MasonryCell({
   return (
     <div
       ref={ref}
+      data-reorder-id={reorderId}
       style={{
         display: hidden ? "none" : undefined,
         alignSelf: "start",
@@ -689,6 +711,7 @@ function RepoSection({
   onSelect,
   hidden,
   card,
+  drag,
 }: {
   state: RepoState;
   shown: Item[];
@@ -699,6 +722,8 @@ function RepoSection({
   hidden: boolean;
   /** Wide list: the repository is a rounded card on the page background. */
   card: boolean;
+  /** Wide list: the header is the drag handle. `over` marks the card the pointer would drop onto. */
+  drag?: { dragging: boolean; over: boolean; handleProps: ReturnType<ReturnType<typeof useReorder>["handleProps"]> };
 }) {
   if (hidden) return null;
   const { repo, label, items, error, lastUpdated, loading } = state;
@@ -722,6 +747,10 @@ function RepoSection({
         // container, which would stop the repository header below from sticking.
         overflow: card ? "clip" : "visible",
         background: card ? "var(--side)" : "transparent",
+        // Drag and drop: the grabbed card fades, the one it would swap with is outlined.
+        opacity: drag?.dragging ? 0.4 : 1,
+        boxShadow: drag?.over ? "0 0 0 2px var(--verm)" : "0 0 0 2px transparent",
+        transition: "opacity .15s ease, box-shadow .15s ease",
       }}
     >
       {/* Sticky: the repository name (and its status bar) stays visible while its list scrolls. */}
@@ -739,6 +768,8 @@ function RepoSection({
           className="kb-row"
           aria-expanded={!collapsed}
           onClick={onToggle}
+          title={drag ? "Click to fold · drag to reorder" : undefined}
+          {...drag?.handleProps}
           style={{
             display: "flex",
             alignItems: "center",
@@ -752,7 +783,8 @@ function RepoSection({
             textAlign: "left",
             fontFamily: "inherit",
             fontSize: 14,
-            cursor: "pointer",
+            cursor: drag ? "grab" : "pointer",
+            touchAction: drag ? "none" : undefined,
           }}
         >
           <svg
@@ -786,6 +818,7 @@ function RepoSection({
           <span style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
             {loading && !lastUpdated ? "…" : lastUpdated ? timeAgo(lastUpdated) : ""}
           </span>
+          {drag && <GripVertical size={14} className="kb-grip" aria-hidden="true" />}
         </button>
         <div
           role="img"
