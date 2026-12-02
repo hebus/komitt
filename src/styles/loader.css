@@ -1,0 +1,21 @@
+/* Komitt loader. Loop 3.2 s. Final timing chosen in the tuner. Wrap the svg in an element with --logo and --verm set
+   (.kb-dark / .kb-light from tokens.css define them). Inline each instance with unique mask ids (kl-rm / kl-tm). */
+.kl svg{display:block;overflow:visible}
+.live{display:none}
+.m-shot{opacity:0}
+.m-head{offset-path:path("M9.5 83 Q43.5 51 80.5 36");offset-distance:0%}
+.m-ring,.m-tail{stroke-dasharray:100 200;stroke-dashoffset:100}
+@keyframes mDraw{0%{stroke-dashoffset:100}26.5%,100%{stroke-dashoffset:0}}
+@keyframes mFade{0%,82%{opacity:1}100%{opacity:0}}
+@keyframes mTail{0%{stroke-dashoffset:100}34%{stroke-dashoffset:100;animation-timing-function:cubic-bezier(.45,0,.6,.69)}42.5%{stroke-dashoffset:2.941;animation-timing-function:linear}43%,100%{stroke-dashoffset:0}}
+@keyframes mMove{0%,26%{offset-distance:0%}43%,100%{offset-distance:100%}}
+@keyframes mShow{0%,25.9%{opacity:0}29%,100%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.static{display:none}
+.live{display:inline}
+.m-ring{animation:mDraw 3.2s ease-in-out infinite}
+.m-tail{animation:mTail 3.2s linear infinite}
+.m-head{animation:mMove 3.2s linear infinite}
+.m-shot{animation:mShow 3.2s linear infinite}
+.kl-live{animation:mFade 3.2s linear infinite}
+}

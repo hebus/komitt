@@ -4,94 +4,62 @@
   box-sizing: border-box;
 }
 
+:root {
+  --font-ui: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-head: "Figtree Variable", "Figtree", "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
 
-/* ── Light theme (default) ── */
+/* The tokens come with `.kb-root{font-family:'Inter'}`: point it at the bundled variable font. */
+.kb-root {
+  font-family: var(--font-ui);
+}
+
+/* ── Compatibility layer ──
+   Settings, toasts and the error boundary were written against the old `--c-*`
+   variables. They are mapped onto the Komitt tokens so every theme drives them.
+   (Declared on :root, which is where the theme class lives.) */
 :root {
-  --c-bg:              #ffffff;
-  --c-bg-subtle:       #f6f8fa;
-  --c-bg-hover:        #f3f4f6;
-  --c-bg-inset:        #eaeef2;
-  --c-border:          #d0d7de;
-  --c-text:            #1f2328;
-  --c-text-muted:      #57606a;
-  --c-text-subtle:     #6e7781;
-  --c-accent:          #0969da;
+  --c-bg: var(--bg);
+  --c-bg-subtle: var(--side);
+  --c-bg-hover: var(--hover);
+  --c-bg-inset: var(--raised);
+  --c-border: var(--bd);
+  --c-text: var(--txt);
+  --c-text-muted: var(--sub);
+  --c-text-subtle: var(--sub);
+  --c-accent: var(--verm);
 
-  --c-green:                   #1a7f37;
-  --c-green-bg:                #dafbe1;
-  --c-green-border:            #1a7f37;
-  --c-green-btn:               #1a7f37;
-  --c-green-btn-hover:         #116329;
+  --c-green: var(--k-ok-fg);
+  --c-green-bg: var(--k-ok-bg);
+  --c-green-border: var(--k-ok-fg);
+  --c-green-btn: var(--verm);
+  --c-green-btn-hover: var(--verm);
 
-  --c-card-partial-bg:         #f0fdf4;
-  --c-card-partial-bg-hover:   #e2faea;
-  --c-card-approved-bg:        #d4f8de;
-  --c-card-approved-bg-hover:  #c1f2cc;
-  --c-card-upmerge-bg:         #eef2ff;
-  --c-card-upmerge-bg-hover:   #e0e7ff;
+  --c-amber: var(--k-pending-fg);
+  --c-amber-bg: var(--k-pending-bg);
+  --c-amber-border: var(--k-pending-fg);
 
-  --c-amber:           #9a6700;
-  --c-amber-bg:        #fff8c5;
-  --c-amber-border:    #bf8700;
+  --c-red: var(--k-failed-fg);
+  --c-red-bg: var(--k-failed-bg);
+  --c-red-border: var(--k-failed-fg);
 
-  --c-red:             #cf222e;
-  --c-red-bg:          #ffebe9;
-  --c-red-border:      #cf222e;
+  --c-indigo: var(--purple);
+  --c-indigo-bg: var(--raised);
+  --c-indigo-border: var(--purple);
 
-  --c-indigo:          #4f46e5;
-  --c-indigo-bg:       #eef2ff;
-  --c-indigo-border:   #4f46e5;
-
-  --c-violet:          #8250df;
-  --c-violet-bg:       #fbefff;
-  --c-violet-border:   #8250df;
-}
-
-/* ── Dark theme ── */
-:root.dark {
-  --c-bg:              #0d1117;
-  --c-bg-subtle:       #161b22;
-  --c-bg-hover:        #1c2128;
-  --c-bg-inset:        #21262d;
-  --c-border:          #30363d;
-  --c-text:            #e6edf3;
-  --c-text-muted:      #8b949e;
-  --c-text-subtle:     #484f58;
-  --c-accent:          #58a6ff;
-
-  --c-green:                   #3fb950;
-  --c-green-bg:                #1a4428;
-  --c-green-border:            #238636;
-  --c-green-btn:               #238636;
-  --c-green-btn-hover:         #2ea043;
-
-  --c-card-partial-bg:         #0b1e12;
-  --c-card-partial-bg-hover:   #0e2416;
-  --c-card-approved-bg:        #0f2e1a;
-  --c-card-approved-bg-hover:  #143d22;
-  --c-card-upmerge-bg:         #14122e;
-  --c-card-upmerge-bg-hover:   #1b1840;
-
-  --c-amber:           #d29922;
-  --c-amber-bg:        #2d2005;
-  --c-amber-border:    #9e6a03;
-
-  --c-red:             #f85149;
-  --c-red-bg:          #3d1212;
-  --c-red-border:      #da3633;
-
-  --c-indigo:          #a5b4fc;
-  --c-indigo-bg:       #1e1b4b;
-  --c-indigo-border:   #6366f1;
-
-  --c-violet:          #d8b4fe;
-  --c-violet-bg:       #2e1065;
-  --c-violet-border:   #a855f7;
+  --c-violet: var(--purple);
+  --c-violet-bg: var(--raised);
+  --c-violet-border: var(--purple);
 }
 
 @keyframes toastProgress {
@@ -99,7 +67,194 @@ body {
   to   { width: 0%; }
 }
 
-::-webkit-scrollbar        { width: 6px; height: 6px; }
-::-webkit-scrollbar-track  { background: var(--c-bg-subtle); }
-::-webkit-scrollbar-thumb  { background: var(--c-border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--c-text-subtle); }
+/* ── Komitt components ── */
+
+.kb-mono { font-family: var(--font-mono); }
+
+.kb-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Square icon button (sidebar refresh, header refresh, search clear). */
+.kb-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: transparent;
+  color: var(--sub2);
+  cursor: pointer;
+  border: 0;
+}
+
+/* Outlined button of the sticky header. */
+.kb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--txt);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kb-label {
+  font-size: 12px;
+  color: var(--sub);
+  margin-bottom: 8px;
+}
+
+.kb-card {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+  overflow: hidden;
+}
+
+.kb-card > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.kb-card > li:last-child {
+  border-bottom: 0;
+}
+
+/* PR description (empty state) */
+.kb-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--sub2);
+}
+
+/* Rendered Markdown of a description */
+.kb-md {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--sub2);
+  overflow-wrap: anywhere;
+}
+.kb-md > :first-child { margin-top: 0; }
+.kb-md > :last-child { margin-bottom: 0; }
+.kb-md p, .kb-md ul, .kb-md ol, .kb-md blockquote, .kb-md pre, .kb-md table, .kb-md details { margin: 0 0 12px; }
+.kb-md h1, .kb-md h2, .kb-md h3, .kb-md h4, .kb-md h5, .kb-md h6 {
+  margin: 20px 0 8px;
+  color: var(--txt);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.kb-md h1 { font-size: 20px; }
+.kb-md h2 { font-size: 17px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.kb-md h3 { font-size: 15px; }
+.kb-md h4, .kb-md h5, .kb-md h6 { font-size: 14px; }
+.kb-md strong { color: var(--txt); font-weight: 600; }
+.kb-md a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.kb-md a:hover { color: var(--verm); }
+.kb-md ul, .kb-md ol { padding-left: 24px; }
+.kb-md li + li { margin-top: 4px; }
+.kb-md li > p { margin: 0; }
+.kb-md ul.contains-task-list { list-style: none; padding-left: 4px; }
+.kb-md .task-list-item input { margin: 0 8px 0 0; accent-color: var(--verm); vertical-align: -2px; }
+.kb-md blockquote {
+  padding: 2px 14px;
+  border-left: 3px solid var(--ring);
+  color: var(--sub);
+}
+.kb-md hr { margin: 18px 0; border: 0; border-top: 1px solid var(--line); }
+.kb-md code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--txt);
+}
+.kb-md pre {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--side);
+  overflow-x: auto;
+}
+.kb-md pre code { padding: 0; background: transparent; font-size: 12.5px; line-height: 1.6; white-space: pre; }
+.kb-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.kb-md th, .kb-md td { padding: 6px 12px; border: 1px solid var(--line); text-align: left; }
+.kb-md th { background: var(--side); color: var(--txt); font-weight: 600; }
+.kb-md img { max-width: 100%; height: auto; border-radius: 8px; }
+.kb-md details { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+.kb-md summary { cursor: pointer; color: var(--txt); font-weight: 500; }
+.kb-md details[open] > summary { margin-bottom: 8px; }
+
+@keyframes kbspin {
+  to { transform: rotate(360deg); }
+}
+.kb-spin { animation: kbspin 0.9s linear infinite; }
+
+/* Loader sizing: the design ships it at 160px. */
+.kl { display: inline-flex; }
+
+/* ── Dashboard <-> split view transition (View Transitions API, see lib/viewTransition.ts) ──
+   Named elements (kb-aside, kb-search, kb-tabs, kb-refresh, repo-*, kb-footer) glide to their new
+   place; the content view slides in from the right, and back out to the right on the way back. */
+::view-transition-group(*) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+::view-transition-old(kb-detail) {
+  /* Closing: the whole pane slides off to the right (its own width), then is gone. */
+  animation: kb-detail-out 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(kb-detail) {
+  animation: kb-detail-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.1s both;
+}
+@keyframes kb-detail-in {
+  from { opacity: 0; transform: translateX(40px); }
+}
+@keyframes kb-detail-out {
+  to { transform: translateX(100%); }
+}
+/* Tab switches: same morph, quicker and without the slow layout-change curve. */
+:root[data-vt="tab"]::view-transition-group(*) {
+  animation-duration: 0.28s;
+}
+:root[data-vt="tab"]::view-transition-old(root),
+:root[data-vt="tab"]::view-transition-new(root) {
+  animation-duration: 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
