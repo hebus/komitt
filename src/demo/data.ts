@@ -12,6 +12,8 @@ export const DEMO_CONFIG: Config = {
     { id: "aurora", provider: "gitlab", owner: "acme", name: "aurora", label: "Aurora" },
     { id: "nimbus", provider: "gitlab", owner: "acme", name: "nimbus", label: "Nimbus" },
     { id: "harbor", provider: "gitlab", owner: "acme", name: "harbor", label: "Harbor" },
+    { id: "beacon", provider: "gitlab", owner: "acme", name: "beacon", label: "Beacon" },
+    { id: "lumen", provider: "gitlab", owner: "acme", name: "lumen", label: "Lumen" },
   ],
 };
 
@@ -47,6 +49,9 @@ const ROWS: Row[] = [
   R(233, "harbor", "main", "feat/dry-run", "feat(cli): add the --dry-run flag", "marc", 0.5, false, "running", false, false, ["feature", "cli"], [["ada", false], ["theo", false]]),
   R(231, "harbor", "main", "fix/trim-whitespace", "fix(parser): trim trailing whitespace", "ada", 6, true, "passed", false, false, ["fix", "parser"], [["marc", true], ["sana", true]]),
   R(228, "harbor", "main", "test/nested-blocks", "test(parser): cover the nested blocks", "theo", 24, false, "passed", false, false, ["tests", "parser"], [["ines", false]]),
+  R(57, "beacon", "main", "feat/status-page", "feat(ui): public status page", "sana", 3, false, "running", false, false, ["feature"], [["marc", false]]),
+  R(55, "beacon", "main", "fix/alert-dedupe", "fix(alerts): deduplicate repeated alerts", "ines", 8, true, "passed", false, false, ["fix"], [["ada", true], ["theo", true]]),
+  R(19, "lumen", "develop", "chore/bump-deps", "chore(deps): bump the build toolchain", "release-bot", 30, true, "passed", false, false, ["dependencies"], [["marc", true]]),
 ];
 
 const user = (login: string) => ({ login, avatarUrl: "" });
