@@ -11,9 +11,9 @@ fn register_aumid() {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let path = r"SOFTWARE\Classes\AppUserModelId\com.sinequa.prdashboard";
+    let path = r"SOFTWARE\Classes\AppUserModelId\com.komitt.app";
     if let Ok((key, _)) = hkcu.create_subkey(path) {
-        let _ = key.set_value("DisplayName", &"PR Dashboard");
+        let _ = key.set_value("DisplayName", &"Komitt");
     }
 }
 
@@ -33,6 +33,9 @@ pub fn run() {
             commands::config::save_config,
             commands::fetch_prs::fetch_repo_prs,
             commands::fetch_prs::check_pr_merged,
+            commands::fetch_prs::fetch_pr_detail,
+            commands::fetch_prs::run_pr_action,
+            commands::fetch_prs::fetch_viewer,
             commands::fetch_prs::open_url,
             quit_app,
         ])

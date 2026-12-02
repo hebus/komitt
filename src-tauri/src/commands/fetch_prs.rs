@@ -1,6 +1,6 @@
 use tauri::command;
 
-use crate::providers::common::{make_client, repo_error};
+use crate::providers::common::{make_client, repo_error, PrAction, PrDetail, Viewer};
 use crate::providers::{github, gitlab, Provider, RepoPRs};
 
 #[command]
@@ -61,6 +61,82 @@ pub async fn check_pr_merged(
     match provider.unwrap_or_default() {
         Provider::Github | Provider::GithubCom => github::check_merged(&client, base, &token, &owner, &repo, number).await,
         Provider::Gitlab => gitlab::check_merged(&client, base, &token, &owner, &repo, number).await,
+    }
+}
+
+/// Description, pipeline stages, reviewer states and activity of one PR/MR.
+#[command]
+pub async fn fetch_pr_detail(
+    provider: Option<Provider>,
+    owner: String,
+    repo: String,
+    number: u64,
+    token: String,
+    base_url: String,
+) -> Result<PrDetail, String> {
+    let provider = provider.unwrap_or_default();
+    if token.is_empty() {
+        return Err(format!("{} token not configured", provider.label()));
+    }
+
+    let client = make_client()?;
+    let base = base_url.trim_end_matches('/');
+
+    match provider {
+        Provider::Github | Provider::GithubCom => {
+            github::fetch_detail(&client, base, &token, &owner, &repo, number).await
+        }
+        Provider::Gitlab => gitlab::fetch_detail(&client, base, &token, &owner, &repo, number).await,
+    }
+}
+
+/// `action`: "approve" | "merge" | "rebase" | "retry_pipeline" | "mark_ready".
+#[command]
+pub async fn run_pr_action(
+    provider: Option<Provider>,
+    owner: String,
+    repo: String,
+    number: u64,
+    action: String,
+    token: String,
+    base_url: String,
+) -> Result<(), String> {
+    let action = PrAction::parse(&action)?;
+    let provider = provider.unwrap_or_default();
+    if token.is_empty() {
+        return Err(format!("{} token not configured", provider.label()));
+    }
+
+    let client = make_client()?;
+    let base = base_url.trim_end_matches('/');
+
+    match provider {
+        Provider::Github | Provider::GithubCom => {
+            github::run_action(&client, base, &token, &owner, &repo, number, action).await
+        }
+        Provider::Gitlab => {
+            gitlab::run_action(&client, base, &token, &owner, &repo, number, action).await
+        }
+    }
+}
+
+/// The account a token belongs to.
+#[command]
+pub async fn fetch_viewer(
+    provider: Option<Provider>,
+    token: String,
+    base_url: String,
+) -> Result<Viewer, String> {
+    if token.is_empty() {
+        return Err("token not configured".to_string());
+    }
+
+    let client = make_client()?;
+    let base = base_url.trim_end_matches('/');
+
+    match provider.unwrap_or_default() {
+        Provider::Github | Provider::GithubCom => github::fetch_viewer(&client, base, &token).await,
+        Provider::Gitlab => gitlab::fetch_viewer(&client, base, &token).await,
     }
 }
 
