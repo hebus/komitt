@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PR Dashboard — Architecture</title>
+  <title>Komitt — Architecture</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4/dist/panzoom.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
@@ -404,7 +404,7 @@
       <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
       <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
     </svg>
-    <span>PR Dashboard<small>Architecture Guide</small></span>
+    <span>Komitt<small>Architecture Guide</small></span>
   </div>
 
   <div class="section-title">Overview</div>
@@ -448,7 +448,7 @@
           <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
         </svg>
       </div>
-      <h1>PR Dashboard</h1>
+      <h1>Komitt</h1>
     </div>
     <div class="badges">
       <span class="badge badge-blue">Tauri 2</span>
@@ -550,7 +550,7 @@ graph LR
   <section id="structure">
     <h2>Structure des fichiers</h2>
     <div class="file-tree">
-      <span class="ft-dir">pr-dashboard/</span><br>
+      <span class="ft-dir">komitt/</span><br>
       <div class="ft-indent">
         <span class="ft-dir">src/</span><span class="ft-note">Frontend React/TypeScript</span><br>
         <div class="ft-indent">
@@ -899,8 +899,8 @@ sequenceDiagram
 
     <h3>Enregistrement AUMID Windows</h3>
     <p>Sur Windows, les Toast Notifications requièrent un enregistrement dans le registre :</p>
-    <pre><code>HKCU\SOFTWARE\Classes\AppUserModelId\com.sinequa.prdashboard
-  DisplayName = "PR Dashboard"</code></pre>
+    <pre><code>HKCU\SOFTWARE\Classes\AppUserModelId\com.komitt.app
+  DisplayName = "Komitt"</code></pre>
     <div class="callout callout-amber">
       <p>Cet enregistrement est <strong>idempotent</strong> et ne nécessite pas de droits admin (HKCU). Sans cette clé, <code>tauri-plugin-notification</code> échoue silencieusement et l'app n'apparaît pas dans Paramètres → Notifications.</p>
     </div>
@@ -1039,7 +1039,7 @@ async fn fetch_repo_prs(provider: Option&lt;Provider&gt;, owner: String, repo: S
     </div>
 
     <div class="callout callout-green">
-      <p>La config (token, repos) est stockée dans <code>%APPDATA%\com.sinequa.prdashboard\config.json</code>. Elle persiste entre les sessions et entre les builds.</p>
+      <p>La config (token, repos) est stockée dans <code>%APPDATA%\com.komitt.app\config.json</code>. Elle persiste entre les sessions et entre les builds.</p>
     </div>
   </section>
 

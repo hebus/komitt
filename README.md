@@ -1,4 +1,4 @@
-# PR Dashboard
+# Komitt
 
 > Desktop app to monitor GitHub Pull Requests and GitLab Merge Requests in real-time — built with Tauri 2 + React 19.
 
@@ -14,7 +14,7 @@
 
 ## What it does
 
-Keep an eye on all your open PRs across multiple repositories without ever leaving your desktop. PR Dashboard polls GitHub (or GitHub Enterprise) **and GitLab** on a configurable interval and gives you:
+Keep an eye on all your open PRs across multiple repositories without ever leaving your desktop. Komitt polls GitHub (or GitHub Enterprise) **and GitLab** on a configurable interval and gives you:
 
 - Instant visibility on every open PR — draft, pending review, approved, changes requested
 - Native desktop notifications when a new PR is opened or merged
@@ -108,7 +108,7 @@ Only the source you actually use needs a token — a missing one only affects it
 
 For a GitLab repo, the first field holds the **full namespace**, so `https://gitlab.chapsvision.in/sinequa/rnd/my-repo` is entered as `sinequa/rnd` + `my-repo` (the namespace is pre-filled when you flip the switch).
 
-Config is persisted in `%APPDATA%\com.sinequa.prdashboard\config.json`.
+Config is persisted in `%APPDATA%\com.komitt.app\config.json`.
 
 > **GitHub Enterprise:** the app auto-derives API endpoints from the base URL — no extra config needed.
 
@@ -134,7 +134,7 @@ Both use `Authorization: Bearer <token>`. GitLab merge requests are mapped onto 
 ## Project structure
 
 ```
-pr-dashboard/
+komitt/
 ├── src/                    # React / TypeScript frontend
 │   ├── components/         # UI components (PRCard, FilterBar, Settings…)
 │   ├── hooks/              # useConfig, usePRData, useToast, useNotifications
@@ -169,8 +169,8 @@ It needs the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_P
 Windows Toast Notifications require the app to be registered in the registry with an **AppUserModelId (AUMID)**. The app handles this automatically at startup — no admin rights needed (written to `HKCU`):
 
 ```
-HKCU\SOFTWARE\Classes\AppUserModelId\com.sinequa.prdashboard
-  DisplayName = "PR Dashboard"
+HKCU\SOFTWARE\Classes\AppUserModelId\com.komitt.app
+  DisplayName = "Komitt"
 ```
 
 This makes the app appear in **Windows → Settings → Notifications** so you can manage its notification preferences.
