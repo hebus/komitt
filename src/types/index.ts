@@ -176,7 +176,8 @@ export interface RepoPRs {
   lastUpdated: string | null;
 }
 
-export type FilterStatus = "all" | "pending" | "approved" | "mergeable" | "conflicts";
+/** `todo`: waiting for the signed-in user's review (see `needsMyReview` in lib/pr.ts). */
+export type FilterStatus = "all" | "conflicts" | "pending" | "mergeable" | "todo";
 
 export interface PREvent {
   type: "new_pr" | "merged";
@@ -214,16 +215,6 @@ export function timeAgo(dateStr: string): string {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
   return `${Math.floor(seconds / 604800)}w ago`;
-}
-
-export function matchesFilter(pr: PullRequest, filter: FilterStatus): boolean {
-  if (filter === "all") return true;
-  if (filter === "approved") return pr.reviewDecision === "APPROVED";
-  // Pending = not a draft and still waiting for review.
-  if (filter === "pending") return !pr.isDraft && pr.reviewDecision !== "APPROVED";
-  if (filter === "mergeable") return pr.mergeable === true;
-  if (filter === "conflicts") return pr.hasConflicts;
-  return true;
 }
 
 export type BranchKind = "develop" | "release" | "other";

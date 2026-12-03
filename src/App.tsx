@@ -6,7 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useConfig } from "./hooks/useConfig";
 import { usePRData } from "./hooks/usePRData";
 import { usePRDetail, usePRAction, useRetryJob } from "./hooks/usePRDetail";
-import { useViewer, hostOf } from "./hooks/useViewer";
+import { useViewer, useViewerLogins, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
 import { useUpdater } from "./hooks/useUpdater";
@@ -122,9 +122,10 @@ export default function App() {
 
   // ── Data ──
   const columns = withRoot(config.columns);
+  const viewerLogins = useViewerLogins(config);
   const repoStates: RepoState[] = config.repositories.map((repo, i) => {
     const q = queries[i];
-    const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr));
+    const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr, viewerLogins[repo.provider] ?? null));
     return {
       repo,
       label: repo.label ?? `${repo.owner}/${repo.name}`,

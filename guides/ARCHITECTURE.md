@@ -41,7 +41,7 @@ komitt/
 │   ├── components/
 │   │   ├── ErrorBoundary.tsx     # Capture les erreurs React
 │   │   ├── UpdateBanner.tsx      # Bannière « nouvelle version disponible » (installer / plus tard)
-│   │   ├── FilterBar.tsx         # Barre recherche + toggle All/Pending/Approved/Mergeable
+│   │   ├── FilterBar.tsx         # Barre recherche + toggle All/To do/Conflicts/Pending/Mergeable
 │   │   ├── ProviderIcon.tsx      # Logos GitHub / GitLab en SVG inline (lucide n'a plus d'icônes de marque)
 │   │   ├── RepoGroup.tsx         # Groupe collapsible par repository (avec squelettes au premier chargement)
 │   │   ├── PRCard.tsx            # Carte d'une PR/MR (case de sélection, nom de branche cliquable → copie clipboard)

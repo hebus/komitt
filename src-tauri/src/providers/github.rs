@@ -102,12 +102,35 @@ struct GqlPR {
     author: Option<GqlUser>,
     labels: GqlLabelConn,
     reviews: GqlReviewConn,
+    /// Absent when a (mocked or older) payload does not carry it.
+    #[serde(default)]
+    review_requests: Option<GqlReviewRequestConn>,
+}
+
+/// Pending review requests. A request is for a user or a team: only users carry a `login`, so
+/// team requests deserialize to `None` and are skipped (we cannot tell if the viewer is in the team).
+#[derive(Deserialize)]
+struct GqlReviewRequestConn {
+    nodes: Vec<GqlReviewRequest>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GqlReviewRequest {
+    requested_reviewer: Option<GqlRequestedReviewer>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GqlRequestedReviewer {
+    login: Option<String>,
+    avatar_url: Option<String>,
 }
 
 // ── GraphQL query ───────────────────────────────────────────────────────────
 
-// `requestedReviewers` is deliberately absent: it is unavailable on some GHES
-// versions and a single unknown field fails the whole query.
+// `requestedReviewers` is not a field of the GraphQL `PullRequest` (only REST has it); the
+// pending requests are `reviewRequests`, whose reviewer is a union of User / Team / Mannequin.
 const PR_QUERY: &str = r#"
 query GetOpenPRs($owner: String!, $repo: String!, $first: Int!) {
   repository(owner: $owner, name: $repo) {
@@ -130,6 +153,11 @@ query GetOpenPRs($owner: String!, $repo: String!, $first: Int!) {
           nodes {
             state
             author { login avatarUrl }
+          }
+        }
+        reviewRequests(first: 20) {
+          nodes {
+            requestedReviewer { ... on User { login avatarUrl } }
           }
         }
       }
@@ -242,6 +270,18 @@ fn map_pr(pr: GqlPR) -> PullRequest {
             avatar_url: a.avatar_url.clone(),
         })
         .collect();
+    let requested_reviewers: Vec<Reviewer> = pr
+        .review_requests
+        .iter()
+        .flat_map(|c| c.nodes.iter())
+        .filter_map(|n| n.requested_reviewer.as_ref())
+        .filter_map(|r| {
+            Some(Reviewer {
+                login: r.login.clone()?,
+                avatar_url: r.avatar_url.clone().unwrap_or_default(),
+            })
+        })
+        .collect();
 
     PullRequest {
         number: pr.number,
@@ -279,7 +319,7 @@ fn map_pr(pr: GqlPR) -> PullRequest {
                 color: normalize_hex(&l.color),
             })
             .collect(),
-        requested_reviewers: vec![],
+        requested_reviewers,
         approvers,
     }
 }
@@ -983,6 +1023,27 @@ mod tests {
             assert!(!pr_with_state(serde_json::json!(s)).has_conflicts, "{s}");
         }
         assert!(!pr_with_state(serde_json::Value::Null).has_conflicts);
+    }
+
+    #[test]
+    fn review_requests_keep_users_and_skip_teams() {
+        let pr = map_pr(
+            serde_json::from_value::<GqlPR>(serde_json::json!({
+                "number": 1, "title": "t", "url": "u",
+                "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z",
+                "headRefName": "feat", "baseRefName": "develop",
+                "reviewDecision": null, "mergeStateStatus": null, "author": null,
+                "labels": { "nodes": [] }, "reviews": { "nodes": [] },
+                "reviewRequests": { "nodes": [
+                    { "requestedReviewer": { "login": "ada", "avatarUrl": "a.png" } },
+                    { "requestedReviewer": {} },
+                    { "requestedReviewer": null }
+                ] }
+            }))
+            .expect("fixture must parse"),
+        );
+        assert_eq!(pr.requested_reviewers.len(), 1);
+        assert_eq!(pr.requested_reviewers[0].login, "ada");
     }
 
     fn pr_with_rollup(commits: serde_json::Value) -> PullRequest {

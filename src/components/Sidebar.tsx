@@ -13,10 +13,10 @@ import {
   kindOf,
   kindVars,
   labelDot,
+  matchesFilter,
   matchesSearch,
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
-import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
@@ -242,7 +242,7 @@ export function Sidebar({
     () =>
       repos.map((r) => ({
         ...r,
-        shown: r.items.filter((i) => matchesFilter(i.pr, tab) && matchesSearch(i, search)),
+        shown: r.items.filter((i) => matchesFilter(i, tab) && matchesSearch(i, search)),
       })),
     [repos, tab, search],
   );
@@ -1112,8 +1112,10 @@ function RepoSection({
 
   return (
     <div
+      className="kb-repo-card"
       style={{
         // Same name in both layouts: the card glides from the grid to the sidebar.
+        // (Dropped during tab switches, see index.css.)
         viewTransitionName: `repo-${repo.id}`,
         border: card ? "1px solid var(--line)" : 0,
         borderBottom: "1px solid var(--line)",

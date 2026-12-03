@@ -7,7 +7,7 @@ import type {
   RepositoryConfig,
   StageStatus,
 } from "../types";
-import { compareBranches, matchesFilter, prPrefix, prTerm, providerCreds } from "../types";
+import { compareBranches, prPrefix, prTerm, providerCreds } from "../types";
 
 /** One PR/MR with the context of the repository it belongs to. */
 export interface Item {
@@ -18,13 +18,20 @@ export interface Item {
   pr: PullRequest;
   token: string;
   baseUrl: string;
+  /** Login of the signed-in user on this repository's host; `null` until known. */
+  viewerLogin: string | null;
 }
 
 export function itemKey(repo: RepositoryConfig, number: number): string {
   return `${repo.id}#${number}`;
 }
 
-export function makeItem(config: Config, repo: RepositoryConfig, pr: PullRequest): Item {
+export function makeItem(
+  config: Config,
+  repo: RepositoryConfig,
+  pr: PullRequest,
+  viewerLogin: string | null = null,
+): Item {
   const { token, baseUrl } = providerCreds(config, repo);
   return {
     key: itemKey(repo, pr.number),
@@ -33,6 +40,7 @@ export function makeItem(config: Config, repo: RepositoryConfig, pr: PullRequest
     pr,
     token,
     baseUrl,
+    viewerLogin,
   };
 }
 
@@ -122,17 +130,44 @@ export interface TabDef {
   badge?: Kind;
 }
 
-/** Approved comes last: it is the final stage of a PR's life. */
 export const TABS: TabDef[] = [
   { id: "all", label: "All" },
+  { id: "todo", label: "To do", badge: "running" },
   { id: "conflicts", label: "Conflicts", badge: "failed" },
   { id: "pending", label: "Pending", badge: "pending" },
   { id: "mergeable", label: "Mergeable", badge: "ok" },
-  { id: "approved", label: "Approved" },
 ];
 
+const sameLogin = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The signed-in user is asked to review this PR/MR and has not approved it yet. Their own PRs,
+ *  drafts and ones they already approved are not a to-do. */
+export function needsMyReview(item: Item): boolean {
+  const { pr, viewerLogin: me } = item;
+  if (!me || pr.isDraft || sameLogin(pr.author.login, me)) return false;
+  if (!pr.requestedReviewers.some((r) => sameLogin(r.login, me))) return false;
+  return !pr.approvers.some((r) => sameLogin(r.login, me));
+}
+
+export function matchesFilter(item: Item, filter: FilterStatus): boolean {
+  const { pr } = item;
+  switch (filter) {
+    case "all":
+      return true;
+    case "todo":
+      return needsMyReview(item);
+    // Pending = not a draft and still waiting for review.
+    case "pending":
+      return !pr.isDraft && pr.reviewDecision !== "APPROVED";
+    case "mergeable":
+      return pr.mergeable === true;
+    case "conflicts":
+      return pr.hasConflicts;
+  }
+}
+
 export function countFor(items: Item[], tab: FilterStatus): number {
-  return items.filter((i) => matchesFilter(i.pr, tab)).length;
+  return items.filter((i) => matchesFilter(i, tab)).length;
 }
 
 export function matchesSearch(item: Item, query: string): boolean {
