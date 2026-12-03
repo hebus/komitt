@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Config } from "../types";
-import { reorderById } from "../lib/reorder";
+import { generateId } from "../types";
+import { moveRepo, withRoot, withoutColumn } from "../lib/reorder";
 import { withTransition } from "../lib/viewTransition";
 
 const DEFAULT_CONFIG: Config = {
@@ -13,6 +14,7 @@ const DEFAULT_CONFIG: Config = {
   refreshInterval: 60,
   repositories: [],
   highlights: [],
+  columns: [],
 };
 
 export function useConfig() {
@@ -21,7 +23,7 @@ export function useConfig() {
 
   useEffect(() => {
     invoke<Config>("get_config")
-      .then(setConfig)
+      .then((c) => setConfig({ ...c, columns: c.columns ?? [] }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -30,17 +32,39 @@ export function useConfig() {
     setConfig(newConfig);
   }
 
-  /** Dashboard drag and drop: the repositories' order is their order of importance (top left
-   *  first), stored in the config like the rest of Settings > Repositories. Applied at once, as an
-   *  animated transition, then written to disk; put back if the write fails. */
-  function reorderRepositories(fromId: string, toId: string) {
-    const repositories = reorderById(config.repositories, fromId, toId);
-    if (repositories === config.repositories) return;
+  /** Dashboard layout changes (columns, repositories dragged around): applied at once, as an
+   *  animated transition when asked to, then written to disk; put back if the write fails. */
+  function applyLayout(next: Config, animated = true) {
+    if (next === config) return;
     const previous = config;
-    const next = { ...config, repositories };
-    withTransition(() => setConfig(next), "layout");
+    if (animated) withTransition(() => setConfig(next), "layout");
+    else setConfig(next);
     invoke("save_config", { config: next }).catch(() => setConfig(previous));
   }
 
-  return { config, loading, saveConfig, reorderRepositories };
+  /** Drag and drop: `toId` is the repository the card was dropped on, or `col:<id>` for a column. */
+  function moveRepository(fromId: string, toId: string) {
+    const repositories = moveRepo(config.repositories, withRoot(config.columns), fromId, toId);
+    if (repositories === config.repositories) return;
+    applyLayout({ ...config, repositories });
+  }
+
+  function addColumn(name: string) {
+    const columns = [...withRoot(config.columns), { id: generateId(), name: name.trim() || "New column" }];
+    applyLayout({ ...config, columns });
+  }
+
+  function renameColumn(id: string, name: string) {
+    const trimmed = name.trim();
+    const columns = withRoot(config.columns);
+    if (!trimmed || columns.find((c) => c.id === id)?.name === trimmed) return;
+    applyLayout({ ...config, columns: columns.map((c) => (c.id === id ? { ...c, name: trimmed } : c)) }, false);
+  }
+
+  /** The repositories of the removed column go back to the root column. */
+  function removeColumn(id: string) {
+    applyLayout(withoutColumn(config, id));
+  }
+
+  return { config, loading, saveConfig, moveRepository, addColumn, renameColumn, removeColumn };
 }

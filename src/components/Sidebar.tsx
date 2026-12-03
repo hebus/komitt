@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import type { CSSProperties, ReactNode } from "react";
-import type { FilterStatus, Label, RepositoryConfig } from "../types";
+import type { ColumnConfig, FilterStatus, Label, RepositoryConfig } from "../types";
 import { prTerm, timeAgo } from "../types";
 import {
   SEGMENT_KINDS,
@@ -19,7 +20,8 @@ import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { GripVertical } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, GripVertical, Plus, X } from "lucide-react";
+import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
 import { useStoredFlags } from "../hooks/useStoredFlags";
@@ -125,6 +127,8 @@ export interface RepoState {
   error: string | null;
   lastUpdated: string | null;
   loading: boolean;
+  /** Dashboard column the repository sits in (always an existing one). */
+  columnId: string;
 }
 
 interface Props {
@@ -145,13 +149,20 @@ interface Props {
   user: { name: string; host: string; avatarLogin: string } | null;
   onOpenSettings: () => void;
   firstLoad: boolean;
-  /** Wide list (nothing open): the list fills the window as a grid of repository cards.
+  /** Wide list (nothing open): the list fills the window as a board of columns of repository cards.
    *  Otherwise the split view: a flat 440px sidebar next to the content view. */
   wide: boolean;
+  /** Dashboard columns in display order (the first is the root one, which can't be deleted). */
+  columns: ColumnConfig[];
+  /** Split view: the only column shown, the one holding the open PR. */
+  activeColumnId: string | null;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
-  /** Wide list only: a repository card was dropped onto another one (drag and drop). */
-  onReorderRepos?: (fromId: string, toId: string) => void;
+  /** Wide list only: a repository card was dropped onto another card (`toId` = its id) or onto a column (`col:<id>`). */
+  onMoveRepo?: (fromId: string, toId: string) => void;
+  onAddColumn?: (name: string) => void;
+  onRenameColumn?: (id: string, name: string) => void;
+  onRemoveColumn?: (id: string) => void;
 }
 
 export function Sidebar({
@@ -171,10 +182,15 @@ export function Sidebar({
   onOpenSettings,
   firstLoad,
   wide,
+  columns,
+  activeColumnId,
   setupNotice,
-  onReorderRepos,
+  onMoveRepo,
+  onAddColumn,
+  onRenameColumn,
+  onRemoveColumn,
 }: Props) {
-  const reorder = useReorder(wide ? onReorderRepos : undefined);
+  const reorder = useReorder(wide ? onMoveRepo : undefined);
   const searchRef = useRef<HTMLInputElement>(null);
   // Folded repositories (by id) and target branches (`${repoId}/${branch}`). Kept here so they
   // survive a filter change, and stored so they come back at the next launch.
@@ -233,6 +249,72 @@ export function Sidebar({
     .sort()
     .pop();
 
+  const renderRepo = (r: (typeof visible)[number]) => {
+    const hidden = hasFilters && r.shown.length === 0 && !r.error;
+    return (
+      <div
+        key={r.repo.id}
+        data-reorder-id={wide && onMoveRepo ? r.repo.id : undefined}
+        style={{ display: hidden ? "none" : undefined }}
+      >
+        <RepoSection
+          drag={
+            wide && onMoveRepo
+              ? {
+                  dragging: reorder.dragId === r.repo.id,
+                  over: reorder.overId === r.repo.id,
+                  handleProps: reorder.handleProps(r.repo.id, r.label),
+                }
+              : undefined
+          }
+          state={r}
+          shown={r.shown}
+          collapsed={!!collapsed[r.repo.id]}
+          onToggle={() => toggleCollapsed(r.repo.id)}
+          branchFolded={(branch) => !!foldedBranches[`${r.repo.id}/${branch}`]}
+          onToggleBranch={(branch) => toggleFoldedBranch(`${r.repo.id}/${branch}`)}
+          selectedKey={selectedKey}
+          onSelect={onSelect}
+          card={wide}
+          hidden={hidden}
+        />
+      </div>
+    );
+  };
+
+  const emptyState = (
+    <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
+      <div style={{ fontWeight: 600, color: "var(--txt)", marginBottom: 6, fontSize: 15 }}>
+        {hasFilters ? "No pull requests match" : "Nothing to review"}
+      </div>
+      <div style={{ marginBottom: hasFilters ? 18 : 0 }}>
+        {hasFilters ? "Try another search or switch tab." : "There are no open pull requests or merge requests."}
+      </div>
+      {hasFilters && (
+        <button
+          onClick={() => {
+            onSearchChange("");
+            onTabChange("all");
+          }}
+          style={{
+            height: 36,
+            padding: "0 14px",
+            border: "1px solid var(--bd)",
+            borderRadius: 8,
+            background: "transparent",
+            color: "var(--txt)",
+            fontFamily: "inherit",
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: "pointer",
+          }}
+        >
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <aside
       style={{
@@ -263,7 +345,7 @@ export function Sidebar({
       <div
         style={
           wide
-            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 32px)", flex: "none" }
+            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 128px)", flex: "none" }
             : { display: "contents" }
         }
       >
@@ -478,107 +560,34 @@ export function Sidebar({
           padding: wide ? "12px 0 20px" : 0,
         }}
       >
-      <div className="kb-scroll" style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
-      <div
-        style={
-          wide
-            ? {
-                // Bento: as many 440px columns as fit, but only as many as there are cards (auto-fit
-                // collapses the empty tracks so justify-content centres the real columns). Each card
-                // keeps its own height and the next one lands in the shortest column (see MasonryCell).
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 440px))",
-                gridAutoRows: LANE_UNIT,
-                gridAutoFlow: "row dense",
-                justifyContent: "center",
-                alignContent: "start",
-                columnGap: 20,
-                rowGap: 0,
-                padding: "8px 16px 0",
-                // Every cell reserves LANE_GAP below itself; the last one needs none.
-                marginBottom: -LANE_GAP,
-              }
-            : undefined
-        }
-      >
-        {setupNotice ? (
-          <MasonryCell enabled={wide} full>
-            {setupNotice}
-          </MasonryCell>
-        ) : firstLoad ? (
-          <MasonryCell enabled={wide} full>
-            <div style={{ display: "flex", justifyContent: "center", padding: "64px 0" }}>
-              <KomittLoader size={96} />
-            </div>
-          </MasonryCell>
+        {setupNotice || firstLoad || (wide && !hasAny && hasFilters && repos.every((r) => !r.error)) ? (
+          <div className="kb-scroll" style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
+            {setupNotice ??
+              (firstLoad ? (
+                <div style={{ display: "flex", justifyContent: "center", padding: "64px 0" }}>
+                  <KomittLoader size={96} />
+                </div>
+              ) : (
+                emptyState
+              ))}
+          </div>
+        ) : wide ? (
+          <Board
+            columns={columns}
+            repos={visible}
+            reorder={reorder}
+            canReorder={!!onMoveRepo}
+            renderRepo={renderRepo}
+            onAddColumn={onAddColumn}
+            onRenameColumn={onRenameColumn}
+            onRemoveColumn={onRemoveColumn}
+          />
         ) : (
-          <>
-            {visible.map((r) => {
-              const hidden = hasFilters && r.shown.length === 0 && !r.error;
-              return (
-                <MasonryCell key={r.repo.id} enabled={wide} hidden={hidden} reorderId={onReorderRepos ? r.repo.id : undefined}>
-                  <RepoSection
-                    drag={
-                      wide && onReorderRepos
-                        ? {
-                            dragging: reorder.dragId === r.repo.id,
-                            over: reorder.overId === r.repo.id,
-                            handleProps: reorder.handleProps(r.repo.id, r.label),
-                          }
-                        : undefined
-                    }
-                    state={r}
-                    shown={r.shown}
-                    collapsed={!!collapsed[r.repo.id]}
-                    onToggle={() => toggleCollapsed(r.repo.id)}
-                    branchFolded={(branch) => !!foldedBranches[`${r.repo.id}/${branch}`]}
-                    onToggleBranch={(branch) => toggleFoldedBranch(`${r.repo.id}/${branch}`)}
-                    selectedKey={selectedKey}
-                    onSelect={onSelect}
-                    card={wide}
-                    hidden={hidden}
-                  />
-                </MasonryCell>
-              );
-            })}
-            {!hasAny && repos.every((r) => !r.error) && (
-              <MasonryCell enabled={wide} full>
-              <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--sub)", fontSize: 14 }}>
-                <div style={{ fontWeight: 600, color: "var(--txt)", marginBottom: 6, fontSize: 15 }}>
-                  {hasFilters ? "No pull requests match" : "Nothing to review"}
-                </div>
-                <div style={{ marginBottom: hasFilters ? 18 : 0 }}>
-                  {hasFilters ? "Try another search or switch tab." : "There are no open pull requests or merge requests."}
-                </div>
-                {hasFilters && (
-                  <button
-                    onClick={() => {
-                      onSearchChange("");
-                      onTabChange("all");
-                    }}
-                    style={{
-                      height: 36,
-                      padding: "0 14px",
-                      border: "1px solid var(--bd)",
-                      borderRadius: 8,
-                      background: "transparent",
-                      color: "var(--txt)",
-                      fontFamily: "inherit",
-                      fontSize: 13,
-                      fontWeight: 500,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-              </MasonryCell>
-            )}
-          </>
+          <div className="kb-scroll" style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
+            {visible.filter((r) => r.columnId === activeColumnId).map((r) => renderRepo(r))}
+            {!hasAny && repos.every((r) => !r.error) && emptyState}
+          </div>
         )}
-      </div>
-      </div>
       </div>
 
       <ReorderGhost drag={reorder.ghost} />
@@ -672,59 +681,334 @@ export function Avatar({ login, size = 16, fontSize }: { login: string; size?: n
   );
 }
 
-/** Bento layout: row unit and gap of the masonry grid on the wide dashboard. */
-const LANE_UNIT = 4;
-const LANE_GAP = 20;
+type Reorder = ReturnType<typeof useReorder>;
+type VisibleRepo = RepoState & { shown: Item[] };
 
-/** One cell of the wide dashboard's masonry grid. `display: grid-lanes` is not shipped in WebView2
- *  yet, so this does the same job: the grid has tiny implicit rows, each cell spans as many as its
- *  measured height needs, and `row dense` auto-flow drops the next cell in the shortest column.
- *  In the sidebar layout the cell is transparent (`display: contents`). */
-function MasonryCell({
-  enabled,
-  hidden = false,
-  full = false,
-  reorderId,
-  children,
+/** Fixed width of a dashboard column: wide enough to read a title, the author line, the labels and the status chip. */
+const COLUMN_WIDTH = 440;
+const COLUMN_GAP = 20;
+
+/** The wide dashboard: kanban columns side by side. Each has a fixed width and scrolls on its own;
+ *  when they don't all fit, the board scrolls sideways and carousel buttons page through them. */
+function Board({
+  columns,
+  repos,
+  reorder,
+  canReorder,
+  renderRepo,
+  onAddColumn,
+  onRenameColumn,
+  onRemoveColumn,
 }: {
-  enabled: boolean;
-  hidden?: boolean;
-  /** Spans every column (setup notice, loader, empty state). */
-  full?: boolean;
-  /** Makes the cell a drop target for drag-and-drop reordering (see useReorder). */
-  reorderId?: string;
-  children: ReactNode;
+  columns: ColumnConfig[];
+  repos: VisibleRepo[];
+  reorder: Reorder;
+  canReorder: boolean;
+  renderRepo: (r: VisibleRepo) => ReactNode;
+  onAddColumn?: (name: string) => void;
+  onRenameColumn?: (id: string, name: string) => void;
+  onRemoveColumn?: (id: string) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [span, setSpan] = useState(1);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
 
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!enabled || hidden || !el) return;
-    const measure = () => setSpan(Math.max(1, Math.ceil((el.getBoundingClientRect().height + LANE_GAP) / LANE_UNIT)));
-    measure();
-    const ro = new ResizeObserver(measure);
+  // Carousel buttons only exist while some columns are out of sight on that side.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    const inner = innerRef.current;
+    if (!el || !inner) return;
+    const update = () =>
+      setMore({
+        left: el.scrollLeft > 1,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [enabled, hidden]);
+    ro.observe(inner);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, []);
 
-  if (!enabled) return <div style={{ display: "contents" }}>{children}</div>;
+  function page(dir: -1 | 1) {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = COLUMN_WIDTH + COLUMN_GAP;
+    const visibleCols = Math.max(1, Math.floor(el.clientWidth / step));
+    el.scrollBy({ left: dir * visibleCols * step, behavior: "smooth" });
+  }
+
+  const arrow = (side: "left" | "right"): CSSProperties => ({
+    position: "absolute",
+    top: "50%",
+    [side]: 10,
+    transform: "translateY(-50%)",
+    zIndex: 5,
+    width: 40,
+    height: 40,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "50%",
+    border: "1px solid var(--line)",
+    background: "var(--raised)",
+    color: "var(--txt)",
+    cursor: "pointer",
+    boxShadow: "0 6px 20px -4px rgba(0,0,0,.5)",
+  });
+
   return (
-    <div
-      ref={ref}
-      data-reorder-id={reorderId}
-      style={{
-        display: hidden ? "none" : undefined,
-        alignSelf: "start",
-        gridColumn: full ? "1 / -1" : undefined,
-        gridRowEnd: `span ${span}`,
-      }}
-    >
-      {children}
+    <div style={{ position: "relative", flex: "1 1 0", minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div ref={scrollerRef} className="kb-hscroll" style={{ flex: "1 1 0", minHeight: 0, overflowX: "auto", overflowY: "hidden" }}>
+        {/* margin auto: the columns are centred while they fit, and start at the left edge once they overflow. */}
+        <div
+          ref={innerRef}
+          style={{
+            display: "flex",
+            alignItems: "stretch",
+            gap: COLUMN_GAP,
+            width: "max-content",
+            height: "100%",
+            margin: "0 auto",
+            padding: "8px 16px 0",
+            boxSizing: "border-box",
+          }}
+        >
+          {columns.map((col, i) => {
+            const inColumn = repos.filter((r) => r.columnId === col.id);
+            const over = reorder.overId === columnTarget(col.id);
+            return (
+              <section
+                key={col.id}
+                aria-label={col.name}
+                style={{ flex: `0 0 ${COLUMN_WIDTH}px`, width: COLUMN_WIDTH, minHeight: 0, display: "flex", flexDirection: "column" }}
+              >
+                <ColumnHeader
+                  column={col}
+                  count={inColumn.length}
+                  removable={i > 0 && !!onRemoveColumn}
+                  onRename={onRenameColumn}
+                  onRemove={onRemoveColumn}
+                />
+                {/* The whole body is the drop zone: a card dropped here lands at the end of the column. */}
+                <div
+                  className="kb-scroll"
+                  data-reorder-id={canReorder ? columnTarget(col.id) : undefined}
+                  style={{
+                    flex: "1 1 0",
+                    minHeight: 0,
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 16,
+                    padding: "4px 4px 24px",
+                    borderRadius: 12,
+                    background: over ? "color-mix(in srgb, var(--verm) 8%, transparent)" : "transparent",
+                    boxShadow: over ? "inset 0 0 0 2px var(--verm)" : "inset 0 0 0 2px transparent",
+                    transition: "background .15s ease, box-shadow .15s ease",
+                  }}
+                >
+                  {inColumn.map(renderRepo)}
+                  {inColumn.length === 0 && (
+                    <div
+                      style={{
+                        padding: "32px 16px",
+                        border: "1px dashed var(--bd)",
+                        borderRadius: 12,
+                        textAlign: "center",
+                        fontSize: 13,
+                        color: "var(--sub2)",
+                      }}
+                    >
+                      Drop a repository here
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+          {onAddColumn && <AddColumn onAdd={onAddColumn} />}
+        </div>
+      </div>
+      {more.left && (
+        <button className="kb-ib kb-carousel" aria-label="Previous columns" title="Previous columns" onClick={() => page(-1)} style={arrow("left")}>
+          <ChevronLeft size={20} />
+        </button>
+      )}
+      {more.right && (
+        <button className="kb-ib kb-carousel" aria-label="Next columns" title="Next columns" onClick={() => page(1)} style={arrow("right")}>
+          <ChevronRight size={20} />
+        </button>
+      )}
     </div>
   );
 }
 
+function ColumnHeader({
+  column,
+  count,
+  removable,
+  onRename,
+  onRemove,
+}: {
+  column: ColumnConfig;
+  count: number;
+  removable: boolean;
+  onRename?: (id: string, name: string) => void;
+  onRemove?: (id: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(column.name);
+
+  function commit() {
+    setEditing(false);
+    if (draft.trim() && draft.trim() !== column.name) onRename?.(column.id, draft);
+  }
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, height: 36, flex: "none", padding: "0 4px 0 8px" }}>
+      {editing ? (
+        <input
+          autoFocus
+          aria-label="Column name"
+          value={draft}
+          maxLength={40}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setEditing(false);
+          }}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 28,
+            padding: "0 8px",
+            border: "1px solid var(--ring)",
+            borderRadius: 6,
+            background: "var(--raised)",
+            color: "var(--txt)",
+            fontFamily: "inherit",
+            fontSize: 13,
+            fontWeight: 600,
+            outline: "none",
+          }}
+        />
+      ) : (
+        <span
+          title={onRename ? "Double-click to rename" : undefined}
+          onDoubleClick={() => {
+            if (!onRename) return;
+            setDraft(column.name);
+            setEditing(true);
+          }}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 13,
+            fontWeight: 600,
+            color: "var(--sub)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            cursor: onRename ? "text" : "default",
+          }}
+        >
+          {column.name}
+        </span>
+      )}
+      <span className="kb-mono" style={{ flex: "none", fontSize: 12, color: "var(--sub2)" }}>
+        {count}
+      </span>
+      {removable && (
+        <button
+          className="kb-ib kb-iconbtn"
+          aria-label={`Delete column ${column.name}`}
+          title="Delete column (its repositories move back to the first column)"
+          onClick={() => onRemove?.(column.id)}
+          style={{ width: 28, height: 28, borderRadius: 6 }}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The ghost column at the end of the board: click, type a name, Enter. */
+function AddColumn({ onAdd }: { onAdd: (name: string) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+
+  function commit() {
+    setAdding(false);
+    if (name.trim()) onAdd(name);
+    setName("");
+  }
+
+  return (
+    <div style={{ flex: "0 0 auto", width: 200, paddingTop: 2 }}>
+      {adding ? (
+        <input
+          autoFocus
+          aria-label="New column name"
+          placeholder="Column name"
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") {
+              setAdding(false);
+              setName("");
+            }
+          }}
+          style={{
+            width: "100%",
+            height: 36,
+            padding: "0 10px",
+            boxSizing: "border-box",
+            border: "1px solid var(--ring)",
+            borderRadius: 10,
+            background: "var(--raised)",
+            color: "var(--txt)",
+            fontFamily: "inherit",
+            fontSize: 13,
+            outline: "none",
+          }}
+        />
+      ) : (
+        <button
+          onClick={() => setAdding(true)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            width: "100%",
+            height: 36,
+            border: "1px dashed var(--bd)",
+            borderRadius: 10,
+            background: "transparent",
+            color: "var(--sub)",
+            fontFamily: "inherit",
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: "pointer",
+          }}
+        >
+          <Plus size={14} />
+          Add column
+        </button>
+      )}
+    </div>
+  );
+}
 function RepoSection({
   state,
   shown,
@@ -902,6 +1186,40 @@ function RepoSection({
               {error}
             </div>
           )}
+          {/* Nothing open on this repository (a filter that hides everything hides the card instead). */}
+          {!error && items.length === 0 && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 8,
+                padding: "28px 24px 32px",
+                textAlign: "center",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 44,
+                  height: 44,
+                  borderRadius: "50%",
+                  background: "var(--raised)",
+                  border: "1px solid var(--line)",
+                  color: "var(--sub2)",
+                }}
+              >
+                <Coffee size={20} />
+              </span>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "var(--txt)" }}>All quiet here</div>
+              <div style={{ fontSize: 13, color: "var(--sub)" }}>
+                No open {term === "MR" ? "merge" : "pull"} requests. Time for a coffee.
+              </div>
+            </div>
+          )}
           {branches.map((b) => {
             const folded = branchFolded(b.name);
             return (
@@ -1046,7 +1364,15 @@ export function PrRow({
     <button
       className="kb-row"
       aria-pressed={selected}
-      onClick={() => onSelect(item.key)}
+      title="Ctrl+click to open on the provider's website"
+      onClick={(e) => {
+        // Ctrl/Cmd+click: straight to the PR / MR on the host, without opening it here.
+        if (e.ctrlKey || e.metaKey) {
+          void invoke("open_url", { url: item.pr.url }).catch(() => {});
+          return;
+        }
+        onSelect(item.key);
+      }}
       style={{
         display: "flex",
         alignItems: "center",

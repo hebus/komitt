@@ -26,6 +26,19 @@ pub struct RepositoryConfig {
     pub label: Option<String>,
     #[serde(default)]
     pub provider: Provider,
+    /// Dashboard column the repository sits in. Absent or unknown: the root (first) column.
+    #[serde(default)]
+    pub column_id: Option<String>,
+}
+
+/// A dashboard column (kanban style). The first one of `Config::columns` is the root column.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnConfig {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
 }
 
 /// A sidebar highlight: PRs whose title matches `pattern` get `color` as their row background.
@@ -107,6 +120,9 @@ pub struct Config {
     pub repositories: Vec<RepositoryConfig>,
     #[serde(default)]
     pub highlights: Vec<Highlight>,
+    /// Dashboard columns, in display order. Empty: the front end creates the root column.
+    #[serde(default)]
+    pub columns: Vec<ColumnConfig>,
 }
 
 impl Default for Config {
@@ -120,6 +136,7 @@ impl Default for Config {
             refresh_interval: default_refresh_interval(),
             repositories: vec![],
             highlights: vec![],
+            columns: vec![],
         }
     }
 }
@@ -322,7 +339,9 @@ mod tests {
                 name: "app".into(),
                 label: None,
                 provider: Provider::Gitlab,
+                column_id: Some("c1".into()),
             }],
+            columns: vec![ColumnConfig { id: "c1".into(), name: "Main".into() }],
             ..Config::default()
         };
 
@@ -330,8 +349,23 @@ mod tests {
         assert_eq!(json["gitlabToken"], "glpat_secret");
         assert_eq!(json["repositories"][0]["provider"], "gitlab");
 
+        assert_eq!(json["repositories"][0]["columnId"], "c1");
+        assert_eq!(json["columns"][0]["name"], "Main");
+
         let back: Config = serde_json::from_value(json).expect("deserializes");
         assert_eq!(back.repositories[0].provider, Provider::Gitlab);
+        assert_eq!(back.repositories[0].column_id.as_deref(), Some("c1"));
+        assert_eq!(back.columns.len(), 1);
+    }
+
+    #[test]
+    fn a_config_saved_before_columns_has_none() {
+        let config: Config = serde_json::from_value(serde_json::json!({
+            "repositories": [{ "id": "a", "owner": "o", "name": "n" }]
+        }))
+        .expect("config must parse");
+        assert!(config.columns.is_empty());
+        assert_eq!(config.repositories[0].column_id, None);
     }
 }
 
