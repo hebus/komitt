@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
 import { THEMES } from "../lib/themes";
+import { COMPACT_BELOW_WIDTH } from "../lib/layout";
 import type { LayoutMode } from "../lib/layout";
 import { reorderById } from "../lib/reorder";
 import { useReorder } from "../hooks/useReorder";
@@ -28,9 +29,12 @@ interface Props {
   themeId: string;
   /** Applied immediately (a preview), no need to press Save. */
   onThemeChange: (id: string) => void;
+  /** The layout in use now: the forced one, or the one the window's width picked. */
   layout: LayoutMode;
-  /** Applied immediately too. */
+  /** Applied immediately too. Picking a layout forces it. */
   onLayoutChange: (mode: LayoutMode) => void;
+  layoutForced: boolean;
+  onLayoutForcedChange: (forced: boolean) => void;
   onSave: (config: Config) => Promise<void>;
   onClose: () => void;
   onTestNotification: () => void;
@@ -42,11 +46,15 @@ function AppearanceSection({
   onThemeChange,
   layout,
   onLayoutChange,
+  layoutForced,
+  onLayoutForcedChange,
 }: {
   themeId: string;
   onThemeChange: (id: string) => void;
   layout: LayoutMode;
   onLayoutChange: (mode: LayoutMode) => void;
+  layoutForced: boolean;
+  onLayoutForcedChange: (forced: boolean) => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -94,9 +102,9 @@ function AppearanceSection({
       <div>
         <h3 className={headingCls}>Layout</h3>
         <p className={hintCls}>
-          Normal shows the dashboard of columns, with the open pull request next to the list. Compact is the phone
+          Board shows the dashboard of columns, with the open pull request next to the list. Compact is the phone
           layout: one column at a time, and the pull request opens in a sheet sliding up from the bottom. It applies
-          right away.
+          right away, and the button next to Refresh on the dashboard switches it too.
         </p>
       </div>
       <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-2">
@@ -127,13 +135,41 @@ function AppearanceSection({
           );
         })}
       </div>
+      <label className="flex items-center justify-between gap-4 cursor-pointer">
+        <span className="flex flex-col">
+          <span className="text-sm font-medium text-[var(--c-text)]">Force this layout</span>
+          <span className="text-xs text-[var(--c-text-muted)]">
+            {layoutForced
+              ? "The layout stays as picked, whatever the window's size."
+              : `Off: the window's width decides. Compact below ${COMPACT_BELOW_WIDTH} px, the board above.`}
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={layoutForced}
+          onClick={() => onLayoutForcedChange(!layoutForced)}
+          className="relative shrink-0 rounded-full transition-colors"
+          style={{
+            width: 38,
+            height: 22,
+            background: layoutForced ? "var(--verm)" : "var(--c-border)",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute rounded-full bg-white transition-transform"
+            style={{ top: 3, left: 3, width: 16, height: 16, transform: layoutForced ? "translateX(16px)" : "none" }}
+          />
+        </button>
+      </label>
     </div>
     </div>
   );
 }
 
 const LAYOUTS: { id: LayoutMode; label: string; hint: string; icon: LucideIcon }[] = [
-  { id: "normal", label: "Normal", hint: "Columns and split view", icon: Columns3 },
+  { id: "board", label: "Board", hint: "Columns and split view", icon: Columns3 },
   { id: "compact", label: "Compact", hint: "One column, bottom sheet", icon: Smartphone },
 ];
 
@@ -404,7 +440,7 @@ function AboutSection({ version, updater }: { version: string | null; updater: U
   );
 }
 
-export function Settings({ config, themeId, onThemeChange, layout, onLayoutChange, onSave, onClose, onTestNotification, updater }: Props) {
+export function Settings({ config, themeId, onThemeChange, layout, onLayoutChange, layoutForced, onLayoutForcedChange, onSave, onClose, onTestNotification, updater }: Props) {
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [category, setCategory] = useState<Category>(CATEGORIES[0].id);
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -545,7 +581,14 @@ export function Settings({ config, themeId, onThemeChange, layout, onLayoutChang
             className="min-w-0 flex-1 overflow-y-auto px-6 py-5"
           >
             {category === "appearance" && (
-              <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} layout={layout} onLayoutChange={onLayoutChange} />
+              <AppearanceSection
+                themeId={themeId}
+                onThemeChange={onThemeChange}
+                layout={layout}
+                onLayoutChange={onLayoutChange}
+                layoutForced={layoutForced}
+                onLayoutForcedChange={onLayoutForcedChange}
+              />
             )}
 
             {category === "highlights" && (

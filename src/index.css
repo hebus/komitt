@@ -263,6 +263,11 @@ body {
 ::view-transition-new(root) {
   animation-duration: 0.2s;
 }
+/* The content pane slides over everything else that is named (the layout toggle at the top right, the
+   refresh button...), going in and going out: layers are stacked in document order otherwise. */
+::view-transition-group(kb-detail) {
+  z-index: 10;
+}
 ::view-transition-old(kb-detail) {
   /* Closing: the whole pane slides off to the right (its own width), then is gone. */
   animation: kb-detail-out 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;

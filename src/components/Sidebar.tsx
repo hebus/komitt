@@ -20,7 +20,8 @@ import type { Item } from "../lib/pr";
 import { ProviderIcon } from "./ProviderIcon";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { ChevronLeft, ChevronRight, Coffee, GripVertical, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
+import type { LayoutMode } from "../lib/layout";
 import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
@@ -109,6 +110,90 @@ function RefreshButton({
   );
 }
 
+const LAYOUT_CHOICES: { id: LayoutMode; label: string; icon: typeof Columns3 }[] = [
+  { id: "board", label: "Board layout", icon: Columns3 },
+  { id: "compact", label: "Compact layout", icon: Smartphone },
+];
+
+/** Switches between the board and the compact layout; the same choice as in the settings.
+ *  Dashboard: both layouts side by side, the current one lit. Compact (little room): one button for the other one. */
+function LayoutToggle({
+  layout,
+  onChange,
+  inline = false,
+  style,
+}: {
+  layout: LayoutMode;
+  onChange: (mode: LayoutMode) => void;
+  /** One button that switches to the other layout, instead of the two-segment control. */
+  inline?: boolean;
+  style?: CSSProperties;
+}) {
+  if (inline) {
+    const other = LAYOUT_CHOICES.find((c) => c.id !== layout)!;
+    return (
+      <button
+        className="kb-ib kb-iconbtn"
+        aria-label={`Switch to the ${other.label.toLowerCase()}`}
+        title={`Switch to the ${other.label.toLowerCase()}`}
+        onClick={() => onChange(other.id)}
+        style={{ width: 36, height: 36, borderRadius: 8, ...style }}
+      >
+        <other.icon size={18} aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Layout"
+      style={{
+        display: "flex",
+        gap: TAB_GAP,
+        padding: TAB_PAD,
+        height: 40,
+        boxSizing: "border-box",
+        // Same look as the refresh button next to it: no fill, the sidebar's line colour.
+        background: "transparent",
+        border: "1px solid var(--line)",
+        borderRadius: 10,
+        ...style,
+      }}
+    >
+      {LAYOUT_CHOICES.map((c) => {
+        const on = c.id === layout;
+        return (
+          <button
+            key={c.id}
+            role="radio"
+            aria-checked={on}
+            aria-label={c.label}
+            title={c.label}
+            className={on ? undefined : "kb-ib"}
+            onClick={() => !on && onChange(c.id)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 32,
+              border: 0,
+              borderRadius: 7,
+              // The lit one carries the refresh button's hover tint, outlined to tell it from a hover.
+              background: on ? "var(--raised)" : "transparent",
+              boxShadow: on ? "inset 0 0 0 1px var(--ring)" : "none",
+              color: on ? "var(--txt)" : "var(--sub2)",
+              cursor: on ? "default" : "pointer",
+              transition: "color .15s ease, background .15s ease, box-shadow .15s ease",
+            }}
+          >
+            <c.icon size={16} aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function PrIcon({ color }: { color: string }) {
   return (
     <svg {...svgProps} width={16} height={16} style={{ ...svgProps.style, color }}>
@@ -158,6 +243,8 @@ interface Props {
   activeColumnId: string | null;
   /** Phone layout: the list fills the window, one column at a time (a switcher picks it). */
   compact?: boolean;
+  /** The board/compact toggle (the dashboard's top right, next to Refresh, and the search row in compact). */
+  onLayoutChange?: (mode: LayoutMode) => void;
   onSelectColumn?: (id: string) => void;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
@@ -188,6 +275,7 @@ export function Sidebar({
   columns,
   activeColumnId,
   compact = false,
+  onLayoutChange,
   onSelectColumn,
   setupNotice,
   onMoveRepo,
@@ -345,12 +433,19 @@ export function Sidebar({
           style={{ position: "absolute", top: 23, right: 20, zIndex: 2, width: 40, height: 40, border: "1px solid var(--line)", borderRadius: 10 }}
         />
       )}
+      {wide && onLayoutChange && (
+        <LayoutToggle
+          layout="board"
+          onChange={onLayoutChange}
+          style={{ position: "absolute", top: 23, right: 68, zIndex: 2, viewTransitionName: "kb-layout" }}
+        />
+      )}
 
       {/* Search + categories. Wide: stacked and centred, both as wide as the toggle. */}
       <div
         style={
           wide
-            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 128px)", flex: "none" }
+            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 300px)", flex: "none" }
             : { display: "contents" }
         }
       >
@@ -427,6 +522,7 @@ export function Sidebar({
           </span>
         )}
         {!wide && (
+        {compact && onLayoutChange && <LayoutToggle layout="compact" onChange={onLayoutChange} inline />}
           <RefreshButton
             onClick={onRefresh}
             disabled={!canRefresh}
