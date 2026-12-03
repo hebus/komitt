@@ -494,6 +494,7 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
 
             {category === "highlights" && (
               <HighlightRules
+                themeId={themeId}
                 highlights={local.highlights}
                 onChange={(next) => setLocal((c) => ({ ...c, highlights: next }))}
               />

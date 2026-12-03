@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import type { Highlight } from "../types";
+import { THEMES } from "./themes";
 
 /** Presets for the colour of a highlight: translucent, so they read on the dark and the light theme. */
 export const HIGHLIGHT_PALETTE: { name: string; color: string; swatch: string }[] = (
@@ -80,30 +82,116 @@ export function highlightError(rule: Pick<Highlight, "pattern" | "regex" | "colo
   return null;
 }
 
+/** What a matching rule does to a row: its background and, when it changes it, its text colour. */
+export interface HighlightStyle {
+  background: string;
+  /** `null`: keep the theme's own text colours. */
+  text: string | null;
+}
+
 export interface CompiledHighlight {
-  color: string;
+  style: HighlightStyle;
   matches: (title: string) => boolean;
 }
 
+/** The surface a row sits on and the text colour on it, in the given theme. */
+export interface ThemeColors {
+  surface: string;
+  text: string;
+}
+
+export function themeColors(themeId: string): ThemeColors {
+  const t = THEMES.find((x) => x.id === themeId) ?? THEMES[0];
+  return { surface: t.preview.side, text: t.preview.txt };
+}
+
+type Rgb = [number, number, number];
+
+function hexToRgb(hex: string): Rgb {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0];
+}
+
+function luminance([r, g, b]: Rgb): number {
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** WCAG contrast ratio, 1 (none) to 21 (black on white). */
+export function contrastRatio(a: Rgb, b: Rgb): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Below this the theme's text is swapped for black or white (WCAG AA for normal text). */
+export const MIN_CONTRAST = 4.5;
+
+const BLACK: Rgb = [0, 0, 0];
+const WHITE: Rgb = [255, 255, 255];
+const rgbCss = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
+
+/** The text colour for a row with this background in this theme; `null` keeps the theme's own. */
+export function highlightText(
+  rule: Pick<Highlight, "textAuto" | "textTone">,
+  background: string,
+  theme: ThemeColors,
+): string | null {
+  if (!rule.textAuto) {
+    const tone = Number.isFinite(rule.textTone) ? Math.min(100, Math.max(0, rule.textTone)) : 100;
+    const level = Math.round((tone / 100) * 255);
+    return rgbCss([level, level, level]);
+  }
+  const bg = parseColor(background);
+  if (!bg) return null;
+  // The translucent tint lies over the surface of the row: that is what the text is read on.
+  const surface = hexToRgb(theme.surface);
+  const a = bg[3];
+  const under: Rgb = [0, 1, 2].map((i) => Math.round(bg[i] * a + surface[i] * (1 - a))) as Rgb;
+  const own = hexToRgb(theme.text);
+  if (contrastRatio(own, under) >= MIN_CONTRAST) return null;
+  return contrastRatio(BLACK, under) >= contrastRatio(WHITE, under) ? rgbCss(BLACK) : rgbCss(WHITE);
+}
+
+/** Background and text colour a rule gives its rows; `null` when its colour is not usable. */
+export function resolveHighlight(rule: Highlight, theme: ThemeColors): HighlightStyle | null {
+  if (!isValidColor(rule.color)) return null;
+  const background = withIntensity(rule.color, rule.intensity);
+  return { background, text: highlightText(rule, background, theme) };
+}
+
+/** CSS variables that recolour the text of a row: the theme's text tokens, rebased on `text`. */
+export function textVars(text: string): CSSProperties {
+  return {
+    "--txt": text,
+    "--sub": `color-mix(in srgb, ${text} 72%, transparent)`,
+    "--sub2": `color-mix(in srgb, ${text} 82%, transparent)`,
+    "--draft": `color-mix(in srgb, ${text} 62%, transparent)`,
+  } as CSSProperties;
+}
+
 /** Compiles the rules once. Incomplete or invalid ones are skipped, never thrown. */
-export function compileHighlights(rules: Highlight[]): CompiledHighlight[] {
+export function compileHighlights(rules: Highlight[], theme: ThemeColors): CompiledHighlight[] {
   const compiled: CompiledHighlight[] = [];
   for (const rule of rules) {
     if (rule.pattern.trim() === "" || highlightError(rule)) continue;
-    const color = withIntensity(rule.color, rule.intensity);
+    const style = resolveHighlight(rule, theme);
+    if (!style) continue;
     if (rule.regex) {
       const re = toRegExp(rule.pattern);
-      if (re) compiled.push({ color, matches: (title) => re.test(title) });
+      if (re) compiled.push({ style, matches: (title) => re.test(title) });
     } else {
       const needle = rule.pattern.trim().toLowerCase();
-      compiled.push({ color, matches: (title) => title.toLowerCase().includes(needle) });
+      compiled.push({ style, matches: (title) => title.toLowerCase().includes(needle) });
     }
   }
   return compiled;
 }
 
-/** The colour of the first rule matching the title, if any. */
-export function highlightFor(compiled: CompiledHighlight[], title: string): string | null {
-  for (const rule of compiled) if (rule.matches(title)) return rule.color;
+/** The style of the first rule matching the title, if any. */
+export function highlightFor(compiled: CompiledHighlight[], title: string): HighlightStyle | null {
+  for (const rule of compiled) if (rule.matches(title)) return rule.style;
   return null;
 }

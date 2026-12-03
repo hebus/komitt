@@ -25,6 +25,10 @@ export interface Highlight {
   color: string;
   /** Percent of the colour as written: 100 leaves it alone, less fades it, more brightens it. */
   intensity: number;
+  /** Text colour of the row: automatic (theme text, black or white for contrast) or `textTone`. */
+  textAuto: boolean;
+  /** Manual text colour as a grey level: 0 is black, 100 is white. */
+  textTone: number;
 }
 
 export interface Config {

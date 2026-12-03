@@ -48,9 +48,24 @@ pub struct Highlight {
     /// less fades it, more makes it brighter.
     #[serde(default = "default_intensity")]
     pub intensity: u32,
+    /// Text colour of the row: `true` lets the app pick (theme text, or black / white when the
+    /// theme text would not read on the highlighted background); `false` uses `text_tone`.
+    #[serde(default = "default_text_auto")]
+    pub text_auto: bool,
+    /// Manual text colour as a grey level: 0 is black, 100 is white.
+    #[serde(default = "default_text_tone")]
+    pub text_tone: u32,
 }
 
 fn default_intensity() -> u32 {
+    100
+}
+
+fn default_text_auto() -> bool {
+    true
+}
+
+fn default_text_tone() -> u32 {
     100
 }
 
@@ -62,6 +77,8 @@ impl Default for Highlight {
             regex: false,
             color: String::new(),
             intensity: default_intensity(),
+            text_auto: default_text_auto(),
+            text_tone: default_text_tone(),
         }
     }
 }
@@ -222,6 +239,9 @@ mod tests {
         assert_eq!(config.highlights[2], Highlight { id: "c".into(), ..Default::default() });
         // No intensity stored means "as written", not "invisible".
         assert_eq!(config.highlights[0].intensity, 100);
+        // Text colour: automatic unless the user took over.
+        assert!(config.highlights[0].text_auto);
+        assert_eq!(config.highlights[0].text_tone, 100);
     }
 
     #[test]

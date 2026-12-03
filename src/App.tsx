@@ -282,7 +282,7 @@ export default function App() {
   ) : null;
 
   return (
-    <HighlightProvider highlights={config.highlights}>
+    <HighlightProvider highlights={config.highlights} themeId={themeId}>
     <div
       className="kb-root"
       style={{

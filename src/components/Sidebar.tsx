@@ -24,6 +24,7 @@ import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
 import { useStoredFlags } from "../hooks/useStoredFlags";
 import { useHighlight } from "../hooks/useHighlights";
+import { textVars } from "../lib/highlight";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -1024,6 +1025,9 @@ export function PrRow({
   const kind = kindOf(pr);
   const c = kindVars(kind);
   const highlight = useHighlight(pr.title);
+  // A text colour that reads on the tint. Only the title and author lines take it: the label chips,
+  // the status chip and the icon have backgrounds of their own and keep the theme's colours.
+  const textStyle = highlight?.text ? textVars(highlight.text) : undefined;
   return (
     <button
       className="kb-row"
@@ -1038,7 +1042,7 @@ export function PrRow({
         padding: "8px 14px 8px 20px",
         backgroundColor: selected ? "var(--sel)" : "transparent",
         // The highlight is laid over the row colour, so the selection and the hover still show through.
-        backgroundImage: highlight ? `linear-gradient(${highlight}, ${highlight})` : undefined,
+        backgroundImage: highlight ? `linear-gradient(${highlight.background}, ${highlight.background})` : undefined,
         boxShadow: selected ? "inset 0 0 0 1px var(--ring)" : "none",
         border: 0,
         borderBottom: "1px solid var(--line)",
@@ -1050,7 +1054,7 @@ export function PrRow({
     >
       <PrIcon color={c.fg} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0 }}>
+        <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0, ...textStyle }}>
           <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
             {prKey(item)}
           </span>
@@ -1068,7 +1072,7 @@ export function PrRow({
             {pr.title}
           </span>
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, color: "var(--sub)", ...textStyle }}>
           <Avatar login={pr.author.login} size={16} fontSize={8} />
           {/* Bot names can be very long: the name gives way, the time never wraps. */}
           <span

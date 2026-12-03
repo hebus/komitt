@@ -9,7 +9,8 @@ import {
   highlightError,
   isPaletteColor,
   isValidColor,
-  withIntensity,
+  resolveHighlight,
+  themeColors,
 } from "../lib/highlight";
 import { reorderById } from "../lib/reorder";
 import { useReorder } from "../hooks/useReorder";
@@ -22,10 +23,12 @@ function RuleRow({
   rule,
   rank,
   drag,
+  theme,
   onUpdate,
   onRemove,
 }: {
   rule: Highlight;
+  theme: ReturnType<typeof themeColors>;
   /** 1-based: rules are tried in this order, the first match wins. */
   rank: number;
   drag: { dragging: boolean; over: boolean; handleProps: ReturnType<ReturnType<typeof useReorder>["handleProps"]> };
@@ -37,7 +40,7 @@ function RuleRow({
   const customInvalid = custom && !isValidColor(rule.color);
   const patternInvalid = rule.regex && error === "Invalid regular expression";
   const intensity = Number.isFinite(rule.intensity) ? rule.intensity : INTENSITY_DEFAULT;
-  const shown = isValidColor(rule.color) ? withIntensity(rule.color, intensity) : null;
+  const shown = resolveHighlight(rule, theme);
 
   return (
     <div
@@ -145,7 +148,9 @@ function RuleRow({
         {error && <span className="text-xs text-[var(--c-red)]">{error}: this rule is ignored.</span>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pl-[42px]">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pl-[42px]">
+        <div className="flex items-center gap-3">
+        <span className="w-[72px] text-xs text-[var(--c-text-subtle)]">Background</span>
         <label className="flex items-center gap-2 text-xs text-[var(--c-text-muted)]">
           Faded
           <input
@@ -171,13 +176,45 @@ function RuleRow({
             Reset
           </button>
         )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="w-[72px] text-xs text-[var(--c-text-subtle)]">Text</span>
+          <label className="flex items-center gap-1.5 text-xs text-[var(--c-text-muted)]" title="Keeps the theme's text, and switches to black or white when it would not read on the colour">
+            <input
+              type="checkbox"
+              checked={rule.textAuto}
+              onChange={(e) => onUpdate({ ...rule, textAuto: e.target.checked })}
+              style={{ accentColor: "var(--verm)" }}
+            />
+            Auto
+          </label>
+          <label className="flex items-center gap-2 text-xs text-[var(--c-text-muted)]" style={{ opacity: rule.textAuto ? 0.45 : 1 }}>
+            Black
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Number.isFinite(rule.textTone) ? rule.textTone : 100}
+              disabled={rule.textAuto}
+              onChange={(e) => onUpdate({ ...rule, textTone: Number(e.target.value) })}
+              aria-label="Text colour"
+              className="w-32"
+              style={{ accentColor: "var(--verm)" }}
+            />
+            White
+          </label>
+        </div>
+
         <span
           aria-hidden="true"
-          className="ml-auto truncate rounded border border-[var(--c-border)] px-2 py-1 text-xs text-[var(--c-text)]"
+          className="truncate rounded border border-[var(--c-border)] px-2 py-1 text-xs"
           style={{
             width: 190,
             backgroundColor: "var(--c-bg)",
-            backgroundImage: shown ? `linear-gradient(${shown}, ${shown})` : undefined,
+            backgroundImage: shown ? `linear-gradient(${shown.background}, ${shown.background})` : undefined,
+            color: shown?.text ?? "var(--c-text)",
           }}
         >
           {rule.pattern.trim() || "Sample PR title"}
@@ -190,17 +227,20 @@ function RuleRow({
 /** The highlight rules: an ordered list, the first rule matching a PR title colours its row. */
 export function HighlightRules({
   highlights,
+  themeId,
   onChange,
 }: {
   highlights: Highlight[];
+  themeId: string;
   onChange: (next: Highlight[]) => void;
 }) {
   const reorder = useReorder((fromId, toId) => onChange(reorderById(highlights, fromId, toId)));
+  const theme = themeColors(themeId);
 
   function add() {
     onChange([
       ...highlights,
-      { id: generateId(), pattern: "", regex: false, color: HIGHLIGHT_PALETTE[2].color, intensity: INTENSITY_DEFAULT },
+      { id: generateId(), pattern: "", regex: false, color: HIGHLIGHT_PALETTE[2].color, intensity: INTENSITY_DEFAULT, textAuto: true, textTone: 100 },
     ]);
   }
 
@@ -234,6 +274,7 @@ export function HighlightRules({
               key={rule.id}
               rule={rule}
               rank={i + 1}
+              theme={theme}
               drag={{
                 dragging: reorder.dragId === rule.id,
                 over: reorder.overId === rule.id,
