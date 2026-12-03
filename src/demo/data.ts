@@ -112,6 +112,8 @@ export function demoDetail(repo: string, number: number): PrDetail {
       name,
       status: status(i),
       durationSecs: status(i) === "passed" || status(i) === "failed" ? secs : null,
+      // The last one stands for a check no host can replay on its own (an external status).
+      jobId: i === STAGES.length - 1 ? null : r.n * 10 + i,
     })),
     reviewers: r.reviewers.map(([login, ok]) => ({ login, avatarUrl: "", state: ok ? "approved" : "requested" })),
     activity: [

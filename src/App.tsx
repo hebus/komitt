@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useConfig } from "./hooks/useConfig";
 import { usePRData } from "./hooks/usePRData";
-import { usePRDetail, usePRAction } from "./hooks/usePRDetail";
+import { usePRDetail, usePRAction, useRetryJob } from "./hooks/usePRDetail";
 import { useViewer, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
@@ -18,9 +18,9 @@ import { DetailView } from "./components/DetailView";
 import { Settings } from "./components/Settings";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
-import type { FilterStatus, PrAction, PREvent } from "./types";
+import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
-import { actionToast, makeItem } from "./lib/pr";
+import { actionToast, makeItem, prKey } from "./lib/pr";
 import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
 import { hideSplash } from "./lib/splash";
@@ -154,6 +154,7 @@ export default function App() {
 
   const detail = usePRDetail(selected);
   const action = usePRAction();
+  const retryJob = useRetryJob();
   const { viewer, source } = useViewer(config);
 
   // Dashboard <-> split view is animated; moving between two open items is not a layout change.
@@ -194,6 +195,16 @@ export default function App() {
             setSelectedKey(next ? next.key : null);
           }
         },
+        onError: (err) => showFlash(typeof err === "string" ? err : String(err), true),
+      },
+    );
+  }
+
+  function replayJob(item: Item, stage: PipelineStage) {
+    retryJob.mutate(
+      { item, stage },
+      {
+        onSuccess: () => showFlash(`Replaying ${stage.name} on ${prKey(item)}`),
         onError: (err) => showFlash(typeof err === "string" ? err : String(err), true),
       },
     );
@@ -330,6 +341,8 @@ export default function App() {
             onSelect={selectItem}
             onAction={runAction}
             actionBusy={action.isPending}
+            onReplayJob={replayJob}
+            replayingJobId={retryJob.isPending ? retryJob.variables?.stage.jobId ?? null : null}
             onCopyLink={copyLink}
             onOpen={openItem}
             onRefresh={refreshAll}

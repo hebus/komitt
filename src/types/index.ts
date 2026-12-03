@@ -105,6 +105,8 @@ export interface PipelineStage {
   name: string;
   status: StageStatus;
   durationSecs: number | null;
+  /** Id of the job on the host when it can be replayed on its own; `null` when it can't. */
+  jobId: number | null;
 }
 
 export type ReviewerStateKind = "approved" | "requested" | "changes_requested";

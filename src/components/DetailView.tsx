@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
-import type { PrDetail, PrAction } from "../types";
+import { LoaderCircle, RotateCcw } from "lucide-react";
+import type { PipelineStage, PrDetail, PrAction } from "../types";
 import { providerLabel, timeAgo } from "../types";
 import {
   STAGE_LABEL,
@@ -74,6 +74,10 @@ interface Props {
   onSelect: (key: string) => void;
   onAction: (item: Item, action: PrAction) => void;
   actionBusy: boolean;
+  /** Replays one job of the pipeline on its own. */
+  onReplayJob: (item: Item, stage: PipelineStage) => void;
+  /** The job being replayed right now, if any. */
+  replayingJobId: number | null;
   onCopyLink: (item: Item) => void;
   onOpen: (item: Item) => void;
   onRefresh: () => void;
@@ -88,6 +92,8 @@ export function DetailView({
   onSelect,
   onAction,
   actionBusy,
+  onReplayJob,
+  replayingJobId,
   onCopyLink,
   onOpen,
   onRefresh,
@@ -196,6 +202,8 @@ export function DetailView({
         onSelect={onSelect}
         onAction={onAction}
         actionBusy={actionBusy}
+        onReplayJob={onReplayJob}
+        replayingJobId={replayingJobId}
         onCopyLink={onCopyLink}
         onOpen={onOpen}
         onRefresh={onRefresh}
@@ -216,6 +224,8 @@ function DetailBody({
   onSelect,
   onAction,
   actionBusy,
+  onReplayJob,
+  replayingJobId,
   onCopyLink,
   onOpen,
   onRefresh,
@@ -523,8 +533,11 @@ function DetailBody({
               {data && data.pipelineStages.length > 0 ? (
                 data.pipelineStages.map((s) => {
                   const k = stageKind(s.status);
+                  // A finished job the host can run again on its own.
+                  const replayable = (s.status === "passed" || s.status === "failed") && s.jobId !== null;
+                  const replaying = replayingJobId !== null && replayingJobId === s.jobId;
                   return (
-                    <li key={s.name}>
+                    <li key={s.jobId ?? s.name}>
                       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: `var(--s-${k})`, flex: "none" }} />
                       <span style={{ flex: 1, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {s.name}
@@ -532,6 +545,25 @@ function DetailBody({
                       <span style={{ color: `var(--k-${k}-fg)`, fontWeight: 600, fontSize: 12 }}>{STAGE_LABEL[s.status]}</span>
                       <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", minWidth: 52, textAlign: "right" }}>
                         {s.status === "passed" || s.status === "failed" ? formatDuration(s.durationSecs) : "—"}
+                      </span>
+                      {/* Fixed slot, so the durations line up whether or not the button is there. */}
+                      <span style={{ width: 28, flex: "none", display: "flex", justifyContent: "center" }}>
+                        {replayable && (
+                          <button
+                            className="kb-ib kb-iconbtn"
+                            aria-label={`Replay ${s.name}`}
+                            title={`Replay ${s.name}`}
+                            disabled={replayingJobId !== null}
+                            onClick={() => onReplayJob(item, s)}
+                            style={{ width: 28, height: 28, borderRadius: 7, opacity: replayingJobId !== null && !replaying ? 0.4 : 1 }}
+                          >
+                            {replaying ? (
+                              <LoaderCircle size={14} className="kb-spin" aria-hidden="true" />
+                            ) : (
+                              <RotateCcw size={14} aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
                       </span>
                     </li>
                   );

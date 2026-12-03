@@ -31,6 +31,10 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       ((window as unknown as { __demoActions?: unknown[] }).__demoActions ??= []).push(`${args.repo}#${args.number}:${args.action}`);
       await wait(500);
       return undefined as T;
+    case "retry_pipeline_job":
+      ((window as unknown as { __demoActions?: unknown[] }).__demoActions ??= []).push(`job:${args.jobId}`);
+      await wait(500);
+      return undefined as T;
     case "check_pr_merged":
       return false as T;
     case "open_url":

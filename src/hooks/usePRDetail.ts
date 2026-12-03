@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import type { PrAction, PrDetail } from "../types";
+import type { PipelineStage, PrAction, PrDetail } from "../types";
 import type { Item } from "../lib/pr";
 
 /** Description, pipeline stages, reviewers and activity of the selected PR/MR.
@@ -20,6 +20,31 @@ export function usePRDetail(item: Item | null) {
         token: item!.token,
         baseUrl: item!.baseUrl,
       }),
+  });
+}
+
+/** Replays one job of the pipeline on its own, then refreshes the detail and the list. */
+export function useRetryJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ item, stage }: { item: Item; stage: PipelineStage }) =>
+      invoke<void>("retry_pipeline_job", {
+        provider: item.repo.provider,
+        owner: item.repo.owner,
+        repo: item.repo.name,
+        jobId: stage.jobId,
+        token: item.token,
+        baseUrl: item.baseUrl,
+      }),
+    onSettled: async () => {
+      // The new job shows up a moment after the host accepted the request.
+      queryClient.invalidateQueries({ queryKey: ["pr-detail"] });
+      await queryClient.invalidateQueries({ queryKey: ["prs"] });
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["prs"] });
+        queryClient.invalidateQueries({ queryKey: ["pr-detail"] });
+      }, 3000);
+    },
   });
 }
 

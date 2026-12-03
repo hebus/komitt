@@ -31,6 +31,7 @@ Keep an eye on all your open PRs across multiple repositories without ever leavi
 | **Multi-repo monitoring** | Track as many repositories as you want, grouped by repo |
 | **Real-time polling** | Configurable interval (default: 60s), powered by TanStack Query |
 | **Review status badges** | APPROVED / CHANGES REQUESTED / PENDING REVIEW at a glance |
+| **Pipeline jobs** | Replay a single finished job from the PR detail (GitLab job retry, GitHub Actions job re-run) |
 | **Highlights** | Colour the background of the PRs whose title matches a text or a regex (Settings → Highlights), first matching rule wins |
 | **In-app notifications** | Slide-in toasts with a progress bar when a PR is opened or merged |
 | **Notification history** | Bell icon with unread badge, full history panel with mark-as-read |
@@ -112,7 +113,7 @@ On first launch, open **Settings** (gear icon, top right) and fill in:
 |-------|-------------|
 | **GitHub URL / Token** | Your GitHub instance (default: `https://github.sinequa.com`) + a PAT with `repo` scope |
 | **GitHub.com Token** | A PAT with `repo` scope for github.com (the URL is fixed) |
-| **GitLab URL / Token** | Your GitLab instance (default: `https://gitlab.chapsvision.in`) + a PAT with `read_api` scope |
+| **GitLab URL / Token** | Your GitLab instance (default: `https://gitlab.chapsvision.in`) + a PAT with `api` scope (`read_api` is enough to look, but approving, merging and retrying need `api`) |
 | **Refresh interval** | Polling interval in seconds (default: 60) |
 | **Repositories** | One row per repo: a GitHub / GitHub.com / GitLab switch, then `owner/repo` |
 

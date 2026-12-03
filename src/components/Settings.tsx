@@ -223,9 +223,9 @@ function SourceSection({
         <label className="text-xs text-[var(--c-text-muted)]">
           Personal Access Token with{" "}
           <code className="bg-[var(--c-bg-inset)] px-1 rounded">
-            {isGitlab ? "read_api" : "repo"}
+            {isGitlab ? "api" : "repo"}
           </code>{" "}
-          scope. Create one at{" "}
+          scope{isGitlab ? " (read_api only lets Komitt look, not approve, merge or retry)" : ""}. Create one at{" "}
           <span className="text-[var(--c-accent)] font-mono text-[11px]">
             {url}
             {isGitlab ? "/-/user_settings/personal_access_tokens" : "/settings/tokens"}

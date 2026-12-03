@@ -37,6 +37,7 @@ pub fn run() {
             commands::fetch_prs::check_pr_merged,
             commands::fetch_prs::fetch_pr_detail,
             commands::fetch_prs::run_pr_action,
+            commands::fetch_prs::retry_pipeline_job,
             commands::fetch_prs::fetch_viewer,
             commands::fetch_prs::open_url,
             quit_app,

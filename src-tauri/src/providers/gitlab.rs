@@ -410,6 +410,7 @@ struct RestPipeline {
 
 #[derive(Deserialize)]
 struct RestJob {
+    id: u64,
     name: String,
     status: String,
     duration: Option<f64>,
@@ -485,6 +486,7 @@ fn map_job(job: &RestJob) -> PipelineStage {
         name: job.name.clone(),
         status: map_job_status(&job.status).to_string(),
         duration_secs: job.duration.filter(|d| *d >= 0.0).map(|d| d.round() as u64),
+        job_id: Some(job.id),
     }
 }
 
@@ -701,6 +703,21 @@ fn strip_draft_prefix(title: &str) -> Option<String> {
                 .is_some_and(|head| head.eq_ignore_ascii_case(p))
         })
         .map(|p| trimmed[p.len()..].trim_start().to_string())
+}
+
+/// Replays one job of the pipeline (GitLab creates a new job; later stages follow it).
+pub async fn retry_job(
+    client: &reqwest::Client,
+    base_url: &str,
+    token: &str,
+    owner: &str,
+    repo: &str,
+    job_id: u64,
+) -> Result<(), String> {
+    let url = format!("{}/jobs/{job_id}/retry", project_url(base_url, owner, repo));
+    send_checked(api_req(client, reqwest::Method::POST, &url, token).json(&serde_json::json!({})))
+        .await
+        .map(|_| ())
 }
 
 pub async fn run_action(
@@ -992,9 +1009,11 @@ mod tests {
         ] {
             assert_eq!(map_job_status(status), expected, "{status}");
         }
-        let job = |d: Option<f64>| map_job(&RestJob { name: "build".into(), status: "success".into(), duration: d });
+        let job = |d: Option<f64>| map_job(&RestJob { id: 7, name: "build".into(), status: "success".into(), duration: d });
         assert_eq!(job(Some(41.6)).duration_secs, Some(42));
         assert_eq!(job(None).duration_secs, None);
+        // Every GitLab job can be replayed on its own.
+        assert_eq!(job(None).job_id, Some(7));
     }
 
     fn person(login: &str) -> Reviewer {

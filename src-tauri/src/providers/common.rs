@@ -90,6 +90,9 @@ pub struct PipelineStage {
     /// "passed" | "failed" | "running" | "queued" | "skipped"
     pub status: String,
     pub duration_secs: Option<u64>,
+    /// Id of the job on the host when it can be replayed on its own (GitLab job, GitHub Actions
+    /// job); `None` for what cannot (commit statuses, checks from other apps).
+    pub job_id: Option<u64>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
