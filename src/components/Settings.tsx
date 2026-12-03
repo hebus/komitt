@@ -585,7 +585,7 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
                 </div>
 
                 <h3 className={`mt-8 ${headingCls}`}>Notifications</h3>
-                <p className={hintCls}>OS notifications for new and merged PRs.</p>
+                <p className={hintCls}>Notifications for new and merged PRs.</p>
                 <button
                   type="button"
                   onClick={sendTestNotification}

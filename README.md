@@ -17,7 +17,7 @@
 Keep an eye on all your open PRs across multiple repositories without ever leaving your desktop. Komitt polls GitHub (or GitHub Enterprise) **and GitLab** on a configurable interval and gives you:
 
 - Instant visibility on every open PR — draft, pending review, approved, changes requested
-- Native desktop notifications when a new PR is opened or merged
+- In-app notifications when a new PR is opened or merged
 - A toast history panel so you never miss an event, even when the window is hidden
 - Light/dark theme
 
@@ -31,8 +31,7 @@ Keep an eye on all your open PRs across multiple repositories without ever leavi
 | **Multi-repo monitoring** | Track as many repositories as you want, grouped by repo |
 | **Real-time polling** | Configurable interval (default: 60s), powered by TanStack Query |
 | **Review status badges** | APPROVED / CHANGES REQUESTED / PENDING REVIEW at a glance |
-| **Native notifications** | OS-level toast notifications (Windows) via `tauri-plugin-notification` |
-| **In-app toasts** | Slide-in toasts with progress bar — fallback when OS notifications are blocked |
+| **In-app notifications** | Slide-in toasts with a progress bar when a PR is opened or merged |
 | **Notification history** | Bell icon with unread badge, full history panel with mark-as-read |
 | **GitHub Enterprise** | Fully supports GHES — just set your instance URL in settings |
 | **github.com** | Separate token, fixed URL; API served from `api.github.com` |
