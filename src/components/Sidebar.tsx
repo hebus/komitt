@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { FilterStatus, RepositoryConfig } from "../types";
+import type { FilterStatus, Label, RepositoryConfig } from "../types";
 import { prTerm, timeAgo } from "../types";
 import {
   SEGMENT_KINDS,
@@ -11,6 +11,7 @@ import {
   groupByBranch,
   kindOf,
   kindVars,
+  labelDot,
   matchesSearch,
   prKey,
 } from "../lib/pr";
@@ -978,6 +979,37 @@ function RepoSection({
   );
 }
 
+/** The PR's labels under the author line: small chips that wrap onto as many lines as needed. */
+function RowLabels({ labels }: { labels: Label[] }) {
+  if (labels.length === 0) return null;
+  const chip = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 5,
+    height: 18,
+    padding: "0 7px",
+    minWidth: 0,
+    maxWidth: "100%",
+    borderRadius: 9,
+    background: "var(--raised)",
+    border: "1px solid var(--line)",
+    color: "var(--sub2)",
+    fontSize: 11,
+    fontWeight: 500,
+    whiteSpace: "nowrap",
+  } as const;
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", gap: 4, minWidth: 0 }}>
+      {labels.map((l) => (
+        <span key={l.name} title={l.name} style={chip}>
+          <span aria-hidden="true" style={{ width: 6, height: 6, flex: "none", borderRadius: "50%", background: labelDot(l.color) }} />
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function PrRow({
   item,
   selected,
@@ -1044,6 +1076,7 @@ export function PrRow({
           <span aria-hidden="true" style={{ flex: "none" }}>·</span>
           <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
         </span>
+        <RowLabels labels={pr.labels} />
       </span>
       <span className="kb-chip" style={{ background: c.bg, color: c.fg }}>
         {chipText(pr)}
