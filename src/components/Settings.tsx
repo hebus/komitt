@@ -284,6 +284,8 @@ function SourceSection({
   const [showToken, setShowToken] = useState(false);
   const isGitlab = provider === "gitlab";
   const name = providerLabel(provider);
+  // Where the host lets you create a token; nothing to link to until the instance's URL is filled in.
+  const tokenUrl = url ? `${url}${isGitlab ? "/-/user_settings/personal_access_tokens" : "/settings/tokens"}` : null;
 
   return (
     <div className="flex flex-col gap-3 p-3 border border-[var(--c-border)] rounded-lg">
@@ -310,17 +312,27 @@ function SourceSection({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs text-[var(--c-text-muted)]">
+        {/* Not a <label>: it would hand a click on its text to the link inside it. */}
+        <p className="text-xs text-[var(--c-text-muted)]">
           Personal Access Token with{" "}
           <code className="bg-[var(--c-bg-inset)] px-1 rounded">
             {isGitlab ? "api" : "repo"}
           </code>{" "}
           scope{isGitlab ? " (read_api only lets Komitt look, not approve, merge or retry)" : ""}. Create one at{" "}
-          <span className="text-[var(--c-accent)] font-mono text-[11px]">
-            {url}
-            {isGitlab ? "/-/user_settings/personal_access_tokens" : "/settings/tokens"}
-          </span>.
-        </label>
+          {tokenUrl ? (
+            <button
+              type="button"
+              onClick={() => openExternal(tokenUrl)}
+              title="Open in your browser"
+              className="inline cursor-pointer break-all bg-transparent p-0 text-left font-mono text-[11px] text-[var(--c-text)] underline hover:opacity-80"
+            >
+              {tokenUrl}
+            </button>
+          ) : (
+            <span className="font-mono text-[11px]">your instance's token page</span>
+          )}
+          .
+        </p>
         <div className="relative">
           <input
             type={showToken ? "text" : "password"}
