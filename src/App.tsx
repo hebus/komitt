@@ -20,7 +20,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
 import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
-import { actionToast, makeItem, prKey } from "./lib/pr";
+import { actionToast, itemKey, makeItem, prKey } from "./lib/pr";
 import { columnOf, withRoot } from "./lib/reorder";
 import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
@@ -262,6 +262,22 @@ export default function App() {
     }
   }
 
+  // A notification was clicked: open that PR/MR here. One that is no longer open (a merged one) is not in
+  // the list any more, so it goes to the provider's website instead.
+  function openFromNotification(event: PREvent) {
+    const repo = config.repositories.find(
+      (r) => r.provider === event.provider && `${r.owner}/${r.name}` === event.repo,
+    );
+    const key = repo ? itemKey(repo, event.prNumber) : null;
+    if (repo && key && allItems.some((i) => i.key === key)) {
+      setShowSettings(false);
+      setCompactColumnId(columnOf(repo, columns));
+      selectItem(key);
+    } else if (event.url) {
+      void invoke("open_url", { url: event.url }).catch(() => {});
+    }
+  }
+
   function openItem(item: Item) {
     void invoke("open_url", { url: item.pr.url });
   }
@@ -373,6 +389,7 @@ export default function App() {
           firstLoad={firstLoad}
           wide={wide}
           compact={compact}
+          onLayoutChange={chooseLayout}
           onSelectColumn={setCompactColumnId}
           columns={columns}
           activeColumnId={activeColumnId}
@@ -389,7 +406,6 @@ export default function App() {
             related={related}
             detail={detail}
             onSelect={selectItem}
-          onLayoutChange={chooseLayout}
             onAction={runAction}
             actionBusy={action.isPending}
             onReplayJob={replayJob}
@@ -452,7 +468,7 @@ export default function App() {
         />
       )}
 
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <ToastContainer toasts={toasts} onOpen={openFromNotification} onDismiss={dismissToast} />
 
       {flash && (
         <div
