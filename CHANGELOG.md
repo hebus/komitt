@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.2](https://github.com/hebus/komitt/compare/v0.2.1...v0.2.2) (2026-12-03)
+
+
+### Features
+
+* **actions:** always offer Approve in the action menu ([bf206fc](https://github.com/hebus/komitt/commit/bf206fcd209ff34d045b0d29f686248e9a0f7034))
+* **filters:** replace Approved tab with a To do tab ([23250ce](https://github.com/hebus/komitt/commit/23250ce28bab90c28df9260ec425895024ba5954))
+* **layout:** board/compact toggle on the dashboard, and a "Force this layout" setting ([524f4e4](https://github.com/hebus/komitt/commit/524f4e400532cdd8f5404d148b8ed8edf4b1fe2f))
+* **notifications:** clicking a toast opens the PR/MR in the app ([540982e](https://github.com/hebus/komitt/commit/540982eb4bec65d1ecdad80353842c21e13ee0b7))
+* **search:** !123 finds a PR/MR number, #ES-123 a ticket id ([cdb9bbb](https://github.com/hebus/komitt/commit/cdb9bbb8dcb7c4ba70ceb088481d017c2d89bf5d))
+* **settings:** the token page link in Sources is clickable ([61c95c9](https://github.com/hebus/komitt/commit/61c95c969d232d2516035571ae80d274d41bc462))
+* To do tab, layout toggle, search by PR number / ticket, and fixes ([e8281ef](https://github.com/hebus/komitt/commit/e8281ef8ef89bcc9bc5e9e737e59171ac2795740))
+
+
+### Bug Fixes
+
+* **dashboard:** cards no longer scroll above the repo header, and no gap at the end of a column ([479cd21](https://github.com/hebus/komitt/commit/479cd21eb58fee97203892ac5956baa1a4efd327))
+
 ## [0.2.1](https://github.com/hebus/komitt/compare/v0.2.0...v0.2.1) (2026-12-03)
 
 
