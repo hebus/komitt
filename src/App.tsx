@@ -6,7 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useConfig } from "./hooks/useConfig";
 import { usePRData } from "./hooks/usePRData";
 import { usePRDetail, usePRAction, useRetryJob } from "./hooks/usePRDetail";
-import { useViewer, hostOf } from "./hooks/useViewer";
+import { useViewer, useViewerLogins, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
 import { useUpdater } from "./hooks/useUpdater";
@@ -20,13 +20,20 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
 import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
-import { actionToast, makeItem, prKey } from "./lib/pr";
+import { actionToast, itemKey, makeItem, prKey } from "./lib/pr";
 import { columnOf, withRoot } from "./lib/reorder";
 import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
 import { hideSplash } from "./lib/splash";
 import { withTransition } from "./lib/viewTransition";
-import { loadLayoutMode, saveLayoutMode, useNarrowWindow } from "./lib/layout";
+import {
+  loadLayoutForced,
+  loadLayoutMode,
+  saveLayoutForced,
+  saveLayoutMode,
+  useCompactWindow,
+  useNarrowWindow,
+} from "./lib/layout";
 import type { LayoutMode } from "./lib/layout";
 import { Sheet } from "./components/Sheet";
 
@@ -45,9 +52,24 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [themeId, setThemeId] = useState(loadThemeId);
-  const [layout, setLayout] = useState<LayoutMode>(loadLayoutMode);
+  // The layout the user picked, and whether it is forced. Otherwise the window's width decides.
+  const [layoutPick, setLayoutPick] = useState<LayoutMode>(loadLayoutMode);
+  const [layoutForced, setLayoutForced] = useState(loadLayoutForced);
+  const compactWindow = useCompactWindow();
+  const layout: LayoutMode = layoutForced ? layoutPick : compactWindow ? "compact" : "board";
   const compact = layout === "compact";
-  // The open PR goes into a bottom sheet in compact layout, and in normal layout when the window is too narrow for the split view.
+  // Picking a layout (the dashboard toggle, the settings) is an explicit choice: it is kept from then on,
+  // until "Force this layout" is switched off again.
+  function chooseLayout(mode: LayoutMode) {
+    setLayoutPick(mode);
+    saveLayoutMode(mode);
+    if (!layoutForced) changeForced(true);
+  }
+  function changeForced(forced: boolean) {
+    setLayoutForced(forced);
+    saveLayoutForced(forced);
+  }
+  // The open PR goes into a bottom sheet in compact layout, and in the board layout when the window is too narrow for the split view.
   const narrow = useNarrowWindow();
   const sheetMode = compact || narrow;
   // Compact: the column shown in the list (the switcher picks it).
@@ -122,9 +144,10 @@ export default function App() {
 
   // ── Data ──
   const columns = withRoot(config.columns);
+  const viewerLogins = useViewerLogins(config);
   const repoStates: RepoState[] = config.repositories.map((repo, i) => {
     const q = queries[i];
-    const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr));
+    const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr, viewerLogins[repo.provider] ?? null));
     return {
       repo,
       label: repo.label ?? `${repo.owner}/${repo.name}`,
@@ -239,6 +262,22 @@ export default function App() {
     }
   }
 
+  // A notification was clicked: open that PR/MR here. One that is no longer open (a merged one) is not in
+  // the list any more, so it goes to the provider's website instead.
+  function openFromNotification(event: PREvent) {
+    const repo = config.repositories.find(
+      (r) => r.provider === event.provider && `${r.owner}/${r.name}` === event.repo,
+    );
+    const key = repo ? itemKey(repo, event.prNumber) : null;
+    if (repo && key && allItems.some((i) => i.key === key)) {
+      setShowSettings(false);
+      setCompactColumnId(columnOf(repo, columns));
+      selectItem(key);
+    } else if (event.url) {
+      void invoke("open_url", { url: event.url }).catch(() => {});
+    }
+  }
+
   function openItem(item: Item) {
     void invoke("open_url", { url: item.pr.url });
   }
@@ -350,6 +389,7 @@ export default function App() {
           firstLoad={firstLoad}
           wide={wide}
           compact={compact}
+          onLayoutChange={chooseLayout}
           onSelectColumn={setCompactColumnId}
           columns={columns}
           activeColumnId={activeColumnId}
@@ -407,10 +447,9 @@ export default function App() {
           themeId={themeId}
           onThemeChange={setThemeId}
           layout={layout}
-          onLayoutChange={(mode) => {
-            setLayout(mode);
-            saveLayoutMode(mode);
-          }}
+          onLayoutChange={chooseLayout}
+          layoutForced={layoutForced}
+          onLayoutForcedChange={changeForced}
           onSave={saveConfig}
           updater={updater}
           onClose={() => setShowSettings(false)}
@@ -429,7 +468,7 @@ export default function App() {
         />
       )}
 
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <ToastContainer toasts={toasts} onOpen={openFromNotification} onDismiss={dismissToast} />
 
       {flash && (
         <div

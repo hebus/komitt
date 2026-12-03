@@ -13,14 +13,15 @@ import {
   kindOf,
   kindVars,
   labelDot,
+  matchesFilter,
   matchesSearch,
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
-import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { ChevronLeft, ChevronRight, Coffee, GripVertical, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
+import type { LayoutMode } from "../lib/layout";
 import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
@@ -109,6 +110,90 @@ function RefreshButton({
   );
 }
 
+const LAYOUT_CHOICES: { id: LayoutMode; label: string; icon: typeof Columns3 }[] = [
+  { id: "board", label: "Board layout", icon: Columns3 },
+  { id: "compact", label: "Compact layout", icon: Smartphone },
+];
+
+/** Switches between the board and the compact layout; the same choice as in the settings.
+ *  Dashboard: both layouts side by side, the current one lit. Compact (little room): one button for the other one. */
+function LayoutToggle({
+  layout,
+  onChange,
+  inline = false,
+  style,
+}: {
+  layout: LayoutMode;
+  onChange: (mode: LayoutMode) => void;
+  /** One button that switches to the other layout, instead of the two-segment control. */
+  inline?: boolean;
+  style?: CSSProperties;
+}) {
+  if (inline) {
+    const other = LAYOUT_CHOICES.find((c) => c.id !== layout)!;
+    return (
+      <button
+        className="kb-ib kb-iconbtn"
+        aria-label={`Switch to the ${other.label.toLowerCase()}`}
+        title={`Switch to the ${other.label.toLowerCase()}`}
+        onClick={() => onChange(other.id)}
+        style={{ width: 36, height: 36, borderRadius: 8, ...style }}
+      >
+        <other.icon size={18} aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Layout"
+      style={{
+        display: "flex",
+        gap: TAB_GAP,
+        padding: TAB_PAD,
+        height: 40,
+        boxSizing: "border-box",
+        // Same look as the refresh button next to it: no fill, the sidebar's line colour.
+        background: "transparent",
+        border: "1px solid var(--line)",
+        borderRadius: 10,
+        ...style,
+      }}
+    >
+      {LAYOUT_CHOICES.map((c) => {
+        const on = c.id === layout;
+        return (
+          <button
+            key={c.id}
+            role="radio"
+            aria-checked={on}
+            aria-label={c.label}
+            title={c.label}
+            className={on ? undefined : "kb-ib"}
+            onClick={() => !on && onChange(c.id)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 32,
+              border: 0,
+              borderRadius: 7,
+              // The lit one carries the refresh button's hover tint, outlined to tell it from a hover.
+              background: on ? "var(--raised)" : "transparent",
+              boxShadow: on ? "inset 0 0 0 1px var(--ring)" : "none",
+              color: on ? "var(--txt)" : "var(--sub2)",
+              cursor: on ? "default" : "pointer",
+              transition: "color .15s ease, background .15s ease, box-shadow .15s ease",
+            }}
+          >
+            <c.icon size={16} aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function PrIcon({ color }: { color: string }) {
   return (
     <svg {...svgProps} width={16} height={16} style={{ ...svgProps.style, color }}>
@@ -158,6 +243,8 @@ interface Props {
   activeColumnId: string | null;
   /** Phone layout: the list fills the window, one column at a time (a switcher picks it). */
   compact?: boolean;
+  /** The board/compact toggle (the dashboard's top right, next to Refresh, and the search row in compact). */
+  onLayoutChange?: (mode: LayoutMode) => void;
   onSelectColumn?: (id: string) => void;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
@@ -188,6 +275,7 @@ export function Sidebar({
   columns,
   activeColumnId,
   compact = false,
+  onLayoutChange,
   onSelectColumn,
   setupNotice,
   onMoveRepo,
@@ -242,7 +330,7 @@ export function Sidebar({
     () =>
       repos.map((r) => ({
         ...r,
-        shown: r.items.filter((i) => matchesFilter(i.pr, tab) && matchesSearch(i, search)),
+        shown: r.items.filter((i) => matchesFilter(i, tab) && matchesSearch(i, search)),
       })),
     [repos, tab, search],
   );
@@ -345,12 +433,19 @@ export function Sidebar({
           style={{ position: "absolute", top: 23, right: 20, zIndex: 2, width: 40, height: 40, border: "1px solid var(--line)", borderRadius: 10 }}
         />
       )}
+      {wide && onLayoutChange && (
+        <LayoutToggle
+          layout="board"
+          onChange={onLayoutChange}
+          style={{ position: "absolute", top: 23, right: 68, zIndex: 2, viewTransitionName: "kb-layout" }}
+        />
+      )}
 
       {/* Search + categories. Wide: stacked and centred, both as wide as the toggle. */}
       <div
         style={
           wide
-            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 128px)", flex: "none" }
+            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 300px)", flex: "none" }
             : { display: "contents" }
         }
       >
@@ -390,7 +485,8 @@ export function Sidebar({
           onKeyDown={(e) => {
             if (e.key === "Escape") onSearchChange("");
           }}
-          placeholder="Search PRs / MRs…"
+          placeholder="Search PRs / MRs…  (!123, #ES-123)"
+          title="Words are combined. !123: the PR/MR number. #ES-123: a ticket id in the title, branches or description."
           style={{
             flex: 1,
             minWidth: 0,
@@ -426,6 +522,7 @@ export function Sidebar({
             Ctrl K
           </span>
         )}
+        {compact && onLayoutChange && <LayoutToggle layout="compact" onChange={onLayoutChange} inline />}
         {!wide && (
           <RefreshButton
             onClick={onRefresh}
@@ -866,31 +963,33 @@ function Board({
                     flex: "1 1 0",
                     minHeight: 0,
                     overflowY: "auto",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 16,
-                    padding: "4px 4px 24px",
                     borderRadius: 12,
                     background: over ? "color-mix(in srgb, var(--verm) 8%, transparent)" : "transparent",
                     boxShadow: over ? "inset 0 0 0 2px var(--verm)" : "inset 0 0 0 2px transparent",
                     transition: "background .15s ease, box-shadow .15s ease",
                   }}
                 >
-                  {inColumn.map(renderRepo)}
-                  {inColumn.length === 0 && (
-                    <div
-                      style={{
-                        padding: "32px 16px",
-                        border: "1px dashed var(--bd)",
-                        borderRadius: 12,
-                        textAlign: "center",
-                        fontSize: 13,
-                        color: "var(--sub2)",
-                      }}
-                    >
-                      Drop a repository here
-                    </div>
-                  )}
+                  {/* The padding lives here, not on the scroller: a sticky repository header sticks to the
+                      scroller's edge, so padding on the scroller would let cards scroll above the header.
+                      Same 4px at both ends, so the last card ends where the scrollbar does; the space above
+                      the footer comes from the list container around the board. */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "4px" }}>
+                    {inColumn.map(renderRepo)}
+                    {inColumn.length === 0 && (
+                      <div
+                        style={{
+                          padding: "32px 16px",
+                          border: "1px dashed var(--bd)",
+                          borderRadius: 12,
+                          textAlign: "center",
+                          fontSize: 13,
+                          color: "var(--sub2)",
+                        }}
+                      >
+                        Drop a repository here
+                      </div>
+                    )}
+                  </div>
                 </div>
               </section>
             );
@@ -1112,8 +1211,10 @@ function RepoSection({
 
   return (
     <div
+      className="kb-repo-card"
       style={{
         // Same name in both layouts: the card glides from the grid to the sidebar.
+        // (Dropped during tab switches, see index.css.)
         viewTransitionName: `repo-${repo.id}`,
         border: card ? "1px solid var(--line)" : 0,
         borderBottom: "1px solid var(--line)",

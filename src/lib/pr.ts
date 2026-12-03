@@ -7,7 +7,7 @@ import type {
   RepositoryConfig,
   StageStatus,
 } from "../types";
-import { compareBranches, matchesFilter, prPrefix, prTerm, providerCreds } from "../types";
+import { compareBranches, prPrefix, prTerm, providerCreds } from "../types";
 
 /** One PR/MR with the context of the repository it belongs to. */
 export interface Item {
@@ -18,13 +18,20 @@ export interface Item {
   pr: PullRequest;
   token: string;
   baseUrl: string;
+  /** Login of the signed-in user on this repository's host; `null` until known. */
+  viewerLogin: string | null;
 }
 
 export function itemKey(repo: RepositoryConfig, number: number): string {
   return `${repo.id}#${number}`;
 }
 
-export function makeItem(config: Config, repo: RepositoryConfig, pr: PullRequest): Item {
+export function makeItem(
+  config: Config,
+  repo: RepositoryConfig,
+  pr: PullRequest,
+  viewerLogin: string | null = null,
+): Item {
   const { token, baseUrl } = providerCreds(config, repo);
   return {
     key: itemKey(repo, pr.number),
@@ -33,6 +40,7 @@ export function makeItem(config: Config, repo: RepositoryConfig, pr: PullRequest
     pr,
     token,
     baseUrl,
+    viewerLogin,
   };
 }
 
@@ -122,35 +130,82 @@ export interface TabDef {
   badge?: Kind;
 }
 
-/** Approved comes last: it is the final stage of a PR's life. */
 export const TABS: TabDef[] = [
   { id: "all", label: "All" },
+  { id: "todo", label: "To do", badge: "running" },
   { id: "conflicts", label: "Conflicts", badge: "failed" },
   { id: "pending", label: "Pending", badge: "pending" },
   { id: "mergeable", label: "Mergeable", badge: "ok" },
-  { id: "approved", label: "Approved" },
 ];
 
-export function countFor(items: Item[], tab: FilterStatus): number {
-  return items.filter((i) => matchesFilter(i.pr, tab)).length;
+const sameLogin = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The signed-in user is asked to review this PR/MR and has not approved it yet. Their own PRs,
+ *  drafts and ones they already approved are not a to-do. */
+export function needsMyReview(item: Item): boolean {
+  const { pr, viewerLogin: me } = item;
+  if (!me || pr.isDraft || sameLogin(pr.author.login, me)) return false;
+  if (!pr.requestedReviewers.some((r) => sameLogin(r.login, me))) return false;
+  return !pr.approvers.some((r) => sameLogin(r.login, me));
 }
 
-export function matchesSearch(item: Item, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
+export function matchesFilter(item: Item, filter: FilterStatus): boolean {
   const { pr } = item;
-  const hay = [
-    prKey(item),
-    String(pr.number),
-    pr.title,
-    pr.author.login,
-    pr.baseRefName,
-    pr.headRefName,
-    item.repoLabel,
-  ]
+  switch (filter) {
+    case "all":
+      return true;
+    case "todo":
+      return needsMyReview(item);
+    // Pending = not a draft and still waiting for review.
+    case "pending":
+      return !pr.isDraft && pr.reviewDecision !== "APPROVED";
+    case "mergeable":
+      return pr.mergeable === true;
+    case "conflicts":
+      return pr.hasConflicts;
+  }
+}
+
+export function countFor(items: Item[], tab: FilterStatus): number {
+  return items.filter((i) => matchesFilter(i, tab)).length;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** `#29564` or `#ES-29564`: a ticket id in the title, the branch names or the description. The whole id
+ *  has to be there, as a word of its own (`#29` matches neither "v29" nor "ES-295"), and it may carry a
+ *  project key in front (`ES-29564` for `#29564`). */
+function mentionsTicket(item: Item, ref: string): boolean {
+  const { pr } = item;
+  const text = [pr.title, pr.headRefName, pr.baseRefName, pr.description ?? ""].join("\n").toLowerCase();
+  return new RegExp(`(?:^|[^a-z0-9])(?:[a-z][a-z0-9]*[-_])?${escapeRegExp(ref.toLowerCase())}(?![a-z0-9])`).test(text);
+}
+
+function matchesTerm(item: Item, term: string): boolean {
+  const { pr } = item;
+  // `!412`: the number of the PR/MR (on GitHub too, whose own prefix is `#`). The whole number, so `!41` does not match 412.
+  if (term.startsWith("!")) {
+    const number = term.slice(1);
+    return !number || String(pr.number) === number;
+  }
+  if (term.startsWith("#")) {
+    const ref = term.slice(1);
+    return !ref || mentionsTicket(item, ref);
+  }
+  const hay = [prKey(item), String(pr.number), pr.title, pr.author.login, pr.baseRefName, pr.headRefName, item.repoLabel]
     .join(" ")
     .toLowerCase();
-  return hay.includes(q);
+  return hay.includes(term.toLowerCase());
+}
+
+/** Words separated by spaces, all of which must match: plain text anywhere in the row, `!123` the PR/MR
+ *  number, `#ES-123` a ticket id mentioned by the PR/MR. */
+export function matchesSearch(item: Item, query: string): boolean {
+  return query
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => matchesTerm(item, term));
 }
 
 // ── Grouping ────────────────────────────────────────────────────────────────
@@ -216,15 +271,15 @@ export interface MenuAction {
 }
 
 /** The other steps the PR can take besides its main action, so a PR that needs no approval can be
- *  merged right away. A draft only has "Mark as ready". */
+ *  merged right away. "Approve" is always offered (the host decides whether it still applies);
+ *  a draft has nothing else besides its main "Mark as ready". */
 export function otherActions(item: Item): MenuAction[] {
   const { pr, repo } = item;
-  if (pr.isDraft) return [];
+  const approve: MenuAction = { action: "approve", label: "Approve", enabled: true };
+  if (pr.isDraft) return [approve];
   const main = actionFor(item).action;
   const pipe = pipelineState(pr);
-  const list: MenuAction[] = [];
-
-  if (!isApproved(pr)) list.push({ action: "approve", label: "Approve", enabled: true });
+  const list: MenuAction[] = [approve];
 
   const blocked = pr.hasConflicts
     ? "Has conflicts"

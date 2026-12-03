@@ -263,6 +263,11 @@ body {
 ::view-transition-new(root) {
   animation-duration: 0.2s;
 }
+/* The content pane slides over everything else that is named (the layout toggle at the top right, the
+   refresh button...), going in and going out: layers are stacked in document order otherwise. */
+::view-transition-group(kb-detail) {
+  z-index: 10;
+}
 ::view-transition-old(kb-detail) {
   /* Closing: the whole pane slides off to the right (its own width), then is gone. */
   animation: kb-detail-out 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
@@ -284,10 +289,25 @@ body {
 :root[data-vt="tab"]::view-transition-new(root) {
   animation-duration: 0.15s;
 }
+/* A tab switch changes what each repository card holds, hence its height. A named card would morph
+   between its two sizes, with its snapshots stretched along the way: that is the box "resizing
+   weirdly". During a tab switch the cards are not named, so they cross-fade with the page instead. */
+:root[data-vt="tab"] .kb-repo-card {
+  view-transition-name: none !important;
+}
 /* The toggle's highlight glides above the toggle, and the labels above the highlight. Without this
    the highlight's opaque layer paints over the label of the tab it passes (and lands on). */
 ::view-transition-group(kb-tab-pill) {
   z-index: 1;
+}
+/* The pill changes size between tabs (a bare label vs. a label with a badge). By default each
+   snapshot takes the group's width and keeps its own aspect ratio, so the old one overflows the
+   group at the bottom and right while the group resizes. Fill the group instead, so the box
+   itself is what grows or shrinks. */
+::view-transition-old(kb-tab-pill),
+::view-transition-new(kb-tab-pill) {
+  width: 100%;
+  height: 100%;
 }
 ::view-transition-group(.kb-tab-label) {
   z-index: 2;

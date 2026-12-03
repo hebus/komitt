@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import { X, GitPullRequest, GitMerge } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
 import type { Toast } from "../hooks/useToast";
 import { prPrefix, prTerm } from "../types";
 
-function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+function ToastItem({ toast, onOpen, onDismiss }: { toast: Toast; onOpen: (toast: Toast) => void; onDismiss: () => void }) {
   const [visible, setVisible] = useState(false);
   const isNew = toast.type === "new_pr";
   const term = prTerm(toast.provider);
@@ -15,7 +14,8 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   }, []);
 
   function handleClick() {
-    if (toast.url) invoke("open_url", { url: toast.url });
+    onOpen(toast);
+    onDismiss();
   }
 
   return (
@@ -69,15 +69,17 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
 
 interface Props {
   toasts: Toast[];
+  /** The toast was clicked: show what it is about. */
+  onOpen: (toast: Toast) => void;
   onDismiss: (id: string) => void;
 }
 
-export function ToastContainer({ toasts, onDismiss }: Props) {
+export function ToastContainer({ toasts, onOpen, onDismiss }: Props) {
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 items-end pointer-events-none">
       {toasts.map((t) => (
         <div key={t.id} className="pointer-events-auto">
-          <ToastItem toast={t} onDismiss={() => onDismiss(t.id)} />
+          <ToastItem toast={t} onOpen={onOpen} onDismiss={() => onDismiss(t.id)} />
         </div>
       ))}
     </div>

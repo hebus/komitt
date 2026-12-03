@@ -1,6 +1,9 @@
 {
   "productName": "Komitt Dev",
   "identifier": "com.komitt.app.dev",
+  "build": {
+    "devUrl": "http://localhost:1430"
+  },
   "app": {
     "windows": [
       {
