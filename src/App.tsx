@@ -9,11 +9,13 @@ import { usePRDetail, usePRAction } from "./hooks/usePRDetail";
 import { useViewer, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
+import { useUpdater } from "./hooks/useUpdater";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import type { RepoState } from "./components/Sidebar";
 import { DetailView } from "./components/DetailView";
 import { Settings } from "./components/Settings";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
 import type { FilterStatus, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
@@ -51,6 +53,7 @@ export default function App() {
   const queryClient = useQueryClient();
   const { toasts, addToast, dismissToast } = useToast();
   const { addNotification } = useNotifications();
+  const updater = useUpdater();
   const pendingRef = useRef<PREvent[]>([]);
 
   const showFlash = useCallback((text: string, error = false) => {
@@ -213,6 +216,16 @@ export default function App() {
     return (
       <div className="kb-root flex flex-col h-screen" style={{ background: "var(--bg)" }}>
         <TitleBar />
+      {!updater.dismissed && (
+        <UpdateBanner
+          status={updater.status}
+          version={updater.version}
+          progress={updater.progress}
+          error={updater.error}
+          onInstall={updater.install}
+          onDismiss={updater.dismiss}
+        />
+      )}
       </div>
     );
   }
@@ -329,6 +342,7 @@ export default function App() {
           themeId={themeId}
           onThemeChange={setThemeId}
           onSave={saveConfig}
+          updater={updater}
           onClose={() => setShowSettings(false)}
           onTestNotification={() => {
             const event = {

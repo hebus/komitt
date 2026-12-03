@@ -38,3 +38,13 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       throw new Error(`demo mode: unknown command ${cmd}`);
   }
 }
+
+// The updater plugin imports these at load time. The demo never reaches a Tauri runtime,
+// so empty stand-ins are enough to let the bundle resolve.
+export class Resource {
+  constructor(public readonly rid: number = 0) {}
+  async close(): Promise<void> {}
+}
+export class Channel<T = unknown> {
+  onmessage: (message: T) => void = () => {};
+}

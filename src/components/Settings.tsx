@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, Palette, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, RefreshCw, Palette, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
@@ -10,6 +10,7 @@ import { reorderById } from "../lib/reorder";
 import { useReorder } from "../hooks/useReorder";
 import { ProviderIcon } from "./ProviderIcon";
 import { ReorderGhost } from "./ReorderGhost";
+import type { Updater } from "../hooks/useUpdater";
 
 const DEFAULT_GITLAB_NAMESPACE = "sinequa/rnd";
 
@@ -28,6 +29,7 @@ interface Props {
   onSave: (config: Config) => Promise<void>;
   onClose: () => void;
   onTestNotification: () => void;
+  updater: Updater;
 }
 
 function AppearanceSection({
@@ -254,10 +256,10 @@ const hintCls = "mt-1 text-sm text-[var(--c-text-muted)]";
 type Category = "appearance" | "sources" | "repositories" | "general" | "about";
 
 const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
+  { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "sources", label: "Sources", icon: KeyRound },
   { id: "repositories", label: "Repositories", icon: FolderGit2 },
-  { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -276,7 +278,47 @@ function openExternal(url: string) {
   invoke("open_url", { url }).catch(() => {});
 }
 
-function AboutSection({ version }: { version: string | null }) {
+/** "Check for updates" and what came out of it, with the install step when there is one. */
+function UpdateCheck({ updater }: { updater: Updater }) {
+  const { status, version, progress, error, checking, checkResult, checkManually, install } = updater;
+  const installing = status === "installing";
+  const btn =
+    "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[var(--c-border)] bg-[var(--c-bg-inset)] hover:bg-[var(--c-bg-hover)] text-[var(--c-text)] transition-colors disabled:opacity-50";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-3">
+      <button type="button" onClick={checkManually} disabled={checking || installing} className={btn}>
+        <RefreshCw size={12} className={checking ? "animate-spin" : ""} />
+        Check for updates
+      </button>
+      {installing ? (
+        <span className="text-sm text-[var(--c-text-muted)]">
+          Downloading version {version}{progress !== null ? ` — ${progress}%` : "…"}
+        </span>
+      ) : status === "available" || status === "error" ? (
+        <>
+          <span className={`text-sm ${status === "error" ? "text-[var(--c-red)]" : "text-[var(--c-text)]"}`}>
+            {status === "error" ? `Update to ${version} failed: ${error}` : `Version ${version} is available.`}
+          </span>
+          <button
+            type="button"
+            onClick={install}
+            className="px-3 py-1.5 bg-[var(--verm)] hover:opacity-90 text-[var(--on-verm)] text-xs font-semibold rounded transition-opacity"
+          >
+            {status === "error" ? "Retry" : "Install and restart"}
+          </button>
+        </>
+      ) : checkResult === "upToDate" ? (
+        <span className="flex items-center gap-1.5 text-sm text-[var(--c-text-muted)]">
+          <CheckCircle size={13} className="text-[var(--c-green)]" /> You have the latest version.
+        </span>
+      ) : checkResult === "failed" ? (
+        <span className="text-sm text-[var(--c-red)]">Couldn't check for updates. Try again later.</span>
+      ) : null}
+    </div>
+  );
+}
+
+function AboutSection({ version, updater }: { version: string | null; updater: Updater }) {
   return (
     <div>
       <h3 className={headingCls}>About</h3>
@@ -284,6 +326,9 @@ function AboutSection({ version }: { version: string | null }) {
       <p className="text-sm text-[var(--c-text-muted)]">
         Keeps an eye on your GitHub pull requests and GitLab merge requests. Free and open source.
       </p>
+
+      <h3 className={`mt-8 ${headingCls}`}>Updates</h3>
+      <UpdateCheck updater={updater} />
 
       <h3 className={`mt-8 ${headingCls}`}>Links</h3>
       <ul className="mt-2 space-y-1">
@@ -303,7 +348,7 @@ function AboutSection({ version }: { version: string | null }) {
   );
 }
 
-export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTestNotification }: Props) {
+export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTestNotification, updater }: Props) {
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [category, setCategory] = useState<Category>(CATEGORIES[0].id);
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -554,7 +599,7 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
               </div>
             )}
 
-            {category === "about" && <AboutSection version={appVersion} />}
+            {category === "about" && <AboutSection version={appVersion} updater={updater} />}
           </div>
         </div>
 
