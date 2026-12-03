@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Settings as SettingsIcon, Bell, CheckCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, Palette, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
 import { THEMES } from "../lib/themes";
@@ -35,8 +38,11 @@ function AppearanceSection({
   onThemeChange: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <label className={labelCls}>Appearance</label>
+    <div className="flex flex-col gap-3">
+      <div>
+        <h3 className={headingCls}>Theme</h3>
+        <p className={hintCls}>The look of the whole app. It applies right away, no need to save.</p>
+      </div>
       <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {
           const active = t.id === themeId;
@@ -197,8 +203,8 @@ function SourceSection({
         <div className="flex flex-col gap-1.5">
           <label className="text-xs text-[var(--c-text-muted)]">
             {isGitlab
-              ? "URL de votre instance GitLab."
-              : "URL de votre instance GitHub Enterprise."}
+              ? "URL of your GitLab instance."
+              : "URL of your GitHub Enterprise instance."}
           </label>
           <input
             type="text"
@@ -242,8 +248,65 @@ function SourceSection({
   );
 }
 
+const headingCls = "text-xs font-medium uppercase tracking-wide text-[var(--c-text-muted)]";
+const hintCls = "mt-1 text-sm text-[var(--c-text-muted)]";
+
+type Category = "appearance" | "sources" | "repositories" | "general" | "about";
+
+const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "sources", label: "Sources", icon: KeyRound },
+  { id: "repositories", label: "Repositories", icon: FolderGit2 },
+  { id: "general", label: "General", icon: SlidersHorizontal },
+  { id: "about", label: "About", icon: Info },
+];
+
+const REPO_URL = "https://github.com/hebus/komitt";
+const LINKS = [
+  { label: "Source code", url: REPO_URL },
+  { label: "Releases", url: `${REPO_URL}/releases` },
+  { label: "Report a problem", url: `${REPO_URL}/issues/new` },
+];
+
+function openExternal(url: string) {
+  if (!("__TAURI_INTERNALS__" in window)) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  invoke("open_url", { url }).catch(() => {});
+}
+
+function AboutSection({ version }: { version: string | null }) {
+  return (
+    <div>
+      <h3 className={headingCls}>About</h3>
+      <p className="mt-1 text-sm text-[var(--c-text)]">Komitt {version ? `v${version}` : ""}</p>
+      <p className="text-sm text-[var(--c-text-muted)]">
+        Keeps an eye on your GitHub pull requests and GitLab merge requests. Free and open source.
+      </p>
+
+      <h3 className={`mt-8 ${headingCls}`}>Links</h3>
+      <ul className="mt-2 space-y-1">
+        {LINKS.map(({ label, url }) => (
+          <li key={url}>
+            <button
+              type="button"
+              onClick={() => openExternal(url)}
+              className="text-sm underline text-[var(--c-text-muted)] hover:text-[var(--c-text)]"
+            >
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTestNotification }: Props) {
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  const [category, setCategory] = useState<Category>(CATEGORIES[0].id);
+  const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Lazy import: there is no Tauri runtime in a plain browser (`npm run dev`).
   useEffect(() => {
@@ -301,141 +364,212 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
     setTimeout(() => setNotifSent(false), 3000);
   }
 
+  // Escape closes, except while a row is being dragged: there it only cancels the drag.
+  const dragging = reorder.dragId !== null;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && !dragging && onClose();
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, dragging]);
+
+  // Up/Down move between categories, like any vertical list of tabs.
+  function onTabKeyDown(e: ReactKeyboardEvent, at: number) {
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = CATEGORIES[(at + step + CATEGORIES.length) % CATEGORIES.length];
+    setCategory(next.id);
+    tabs.current[next.id]?.focus();
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-2xl bg-[var(--c-bg-subtle)] border border-[var(--c-border)] rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--c-border)]">
-          <div className="flex items-center gap-2">
-            <SettingsIcon size={16} className="text-[var(--c-text)]" />
-            <h2 className="font-semibold text-[var(--c-text)]">Settings</h2>
-            {appVersion && (
-              <span className="text-xs text-[var(--c-text-muted)] font-mono">v{appVersion}</span>
-            )}
-          </div>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[8vh] backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        className="flex h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[var(--c-border)] bg-[var(--c-bg-subtle)] text-[var(--c-text)] shadow-2xl"
+      >
+        <div className="flex items-center border-b border-[var(--c-border)] px-4 py-3">
+          <h2 id="settings-title" className="text-sm font-semibold">Settings</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
+            aria-label="Close settings"
+            className="ml-auto rounded p-1 text-[var(--c-text-muted)] hover:text-[var(--c-text)] hover:bg-[var(--c-bg-hover)] transition-colors"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-5">
-          <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} />
-
-          <SourceSection
-            provider="github"
-            url={local.githubUrl}
-            token={local.githubToken}
-            onUrlChange={(v) => setLocal((c) => ({ ...c, githubUrl: v }))}
-            onTokenChange={(v) => setLocal((c) => ({ ...c, githubToken: v }))}
-          />
-
-          <SourceSection
-            provider="githubcom"
-            url={GITHUB_COM_URL}
-            token={local.githubComToken}
-            onTokenChange={(v) => setLocal((c) => ({ ...c, githubComToken: v }))}
-          />
-
-          <SourceSection
-            provider="gitlab"
-            url={local.gitlabUrl}
-            token={local.gitlabToken}
-            onUrlChange={(v) => setLocal((c) => ({ ...c, gitlabUrl: v }))}
-            onTokenChange={(v) => setLocal((c) => ({ ...c, gitlabToken: v }))}
-          />
-
-          <div className="flex flex-col gap-2">
-            <label className={labelCls}>Refresh Interval</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min={10}
-                max={3600}
-                value={local.refreshInterval}
-                onChange={(e) =>
-                  setLocal((c) => ({
-                    ...c,
-                    refreshInterval: Math.max(10, Number(e.target.value)),
-                  }))
-                }
-                className="w-24 px-3 py-2 bg-[var(--c-bg)] border border-[var(--c-border)] rounded text-sm text-[var(--c-text)] focus:outline-none focus:border-[var(--c-accent)]"
-              />
-              <span className="text-sm text-[var(--c-text-muted)]">seconds</span>
-            </div>
+        <div className="flex min-h-0 flex-1">
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Settings categories"
+            className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-[var(--c-border)] bg-[var(--c-bg)] p-2"
+          >
+            {CATEGORIES.map(({ id, label, icon: CategoryIcon }, at) => {
+              const active = category === id;
+              return (
+                <button
+                  key={id}
+                  ref={(el) => { tabs.current[id] = el; }}
+                  type="button"
+                  role="tab"
+                  id={`settings-tab-${id}`}
+                  aria-selected={active}
+                  aria-controls="settings-panel"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setCategory(id)}
+                  onKeyDown={(e) => onTabKeyDown(e, at)}
+                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--c-accent)]"
+                  style={{
+                    background: active ? "var(--sel)" : "transparent",
+                    color: active ? "var(--c-text)" : "var(--c-text-muted)",
+                    fontWeight: active ? 600 : 500,
+                  }}
+                >
+                  <CategoryIcon size={15} className="shrink-0" />
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label className={labelCls}>Notifications</label>
-            <div className="flex items-center justify-between px-3 py-2.5 bg-[var(--c-bg)] border border-[var(--c-border)] rounded">
-              <span className="text-sm text-[var(--c-text-muted)]">
-                OS notifications for new / merged PRs
-              </span>
-              <button
-                onClick={sendTestNotification}
-                className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded transition-colors
-                  bg-[var(--c-bg-inset)] hover:bg-[var(--c-border)] text-[var(--c-text)]"
-              >
-                {notifSent
-                  ? <><CheckCircle size={12} className="text-[var(--c-green)]" /> Sent</>
-                  : <><Bell size={12} /> Test</>
-                }
-              </button>
-            </div>
-          </div>
+          <div
+            role="tabpanel"
+            id="settings-panel"
+            aria-labelledby={`settings-tab-${category}`}
+            className="min-w-0 flex-1 overflow-y-auto px-6 py-5"
+          >
+            {category === "appearance" && <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} />}
 
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <label className={labelCls}>Repositories</label>
-              <button
-                onClick={addRepo}
-                className="flex items-center gap-1 px-2 py-1 text-xs text-[var(--c-accent)] hover:bg-[var(--c-bg-inset)] rounded transition-colors"
-              >
-                <Plus size={12} />
-                Add repo
-              </button>
-            </div>
-            {local.repositories.length === 0 ? (
-              <p className="text-xs text-[var(--c-text-subtle)] py-2 text-center">
-                No repositories configured. Click "Add repo" to start.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {local.repositories.length > 1 && (
-                  <p className="text-xs text-[var(--c-text-subtle)]">
-                    Order of importance: the first repository comes first on the dashboard. Drag a row, or a card on the dashboard, to reorder.
+            {category === "sources" && (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <h3 className={headingCls}>Sources</h3>
+                  <p className={hintCls}>
+                    One token per source. Only the ones you use need a token; a missing one only affects its own repositories.
                   </p>
-                )}
-                {local.repositories.map((repo, i) => (
-                  <RepoInput
-                    key={repo.id}
-                    repo={repo}
-                    rank={i + 1}
-                    drag={{
-                      dragging: reorder.dragId === repo.id,
-                      over: reorder.overId === repo.id,
-                      handleProps: reorder.handleProps(repo.id, repo.label || `${repo.owner}/${repo.name}`),
-                    }}
-                    onUpdate={(r) => updateRepo(repo.id, r)}
-                    onRemove={() => removeRepo(repo.id)}
-                  />
-                ))}
+                </div>
+                <SourceSection
+                  provider="github"
+                  url={local.githubUrl}
+                  token={local.githubToken}
+                  onUrlChange={(v) => setLocal((c) => ({ ...c, githubUrl: v }))}
+                  onTokenChange={(v) => setLocal((c) => ({ ...c, githubToken: v }))}
+                />
+                <SourceSection
+                  provider="githubcom"
+                  url={GITHUB_COM_URL}
+                  token={local.githubComToken}
+                  onTokenChange={(v) => setLocal((c) => ({ ...c, githubComToken: v }))}
+                />
+                <SourceSection
+                  provider="gitlab"
+                  url={local.gitlabUrl}
+                  token={local.gitlabToken}
+                  onUrlChange={(v) => setLocal((c) => ({ ...c, gitlabUrl: v }))}
+                  onTokenChange={(v) => setLocal((c) => ({ ...c, gitlabToken: v }))}
+                />
               </div>
             )}
+
+            {category === "repositories" && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <h3 className={headingCls}>Repositories</h3>
+                  <button
+                    type="button"
+                    onClick={addRepo}
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-[var(--c-accent)] hover:bg-[var(--c-bg-inset)] rounded transition-colors"
+                  >
+                    <Plus size={12} />
+                    Add repo
+                  </button>
+                </div>
+                {local.repositories.length === 0 ? (
+                  <p className="text-xs text-[var(--c-text-subtle)] py-6 text-center">
+                    No repositories configured. Click "Add repo" to start.
+                  </p>
+                ) : (
+                  <>
+                    <p className={hintCls}>
+                      {local.repositories.length > 1
+                        ? "Order of importance: the first repository comes first on the dashboard. Drag a row, or a card on the dashboard, to reorder."
+                        : "Pick the source with the first button, then type the owner and the repository."}
+                    </p>
+                    <div className="mt-3 flex flex-col gap-2">
+                      {local.repositories.map((repo, i) => (
+                        <RepoInput
+                          key={repo.id}
+                          repo={repo}
+                          rank={i + 1}
+                          drag={{
+                            dragging: reorder.dragId === repo.id,
+                            over: reorder.overId === repo.id,
+                            handleProps: reorder.handleProps(repo.id, repo.label || `${repo.owner}/${repo.name}`),
+                          }}
+                          onUpdate={(r) => updateRepo(repo.id, r)}
+                          onRemove={() => removeRepo(repo.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {category === "general" && (
+              <div>
+                <h3 className={headingCls}>Refresh interval</h3>
+                <p className={hintCls}>How often Komitt polls your sources for changes.</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={10}
+                    max={3600}
+                    value={local.refreshInterval}
+                    onChange={(e) =>
+                      setLocal((c) => ({ ...c, refreshInterval: Math.max(10, Number(e.target.value)) }))
+                    }
+                    className="w-24 px-3 py-2 bg-[var(--c-bg)] border border-[var(--c-border)] rounded text-sm text-[var(--c-text)] focus:outline-none focus:border-[var(--c-accent)]"
+                  />
+                  <span className="text-sm text-[var(--c-text-muted)]">seconds</span>
+                </div>
+
+                <h3 className={`mt-8 ${headingCls}`}>Notifications</h3>
+                <p className={hintCls}>OS notifications for new and merged PRs.</p>
+                <button
+                  type="button"
+                  onClick={sendTestNotification}
+                  className="mt-3 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[var(--c-border)] bg-[var(--c-bg-inset)] hover:bg-[var(--c-bg-hover)] text-[var(--c-text)] transition-colors"
+                >
+                  {notifSent
+                    ? <><CheckCircle size={12} className="text-[var(--c-green)]" /> Sent</>
+                    : <><Bell size={12} /> Send a test notification</>
+                  }
+                </button>
+              </div>
+            )}
+
+            {category === "about" && <AboutSection version={appVersion} />}
           </div>
         </div>
 
         <ReorderGhost drag={reorder.ghost} />
 
-        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-[var(--c-border)]">
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--c-border)] px-5 py-3">
           <button
+            type="button"
             onClick={onClose}
             className="px-4 py-2 text-sm text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={saving}
             className="px-4 py-2 bg-[var(--verm)] hover:opacity-90 disabled:opacity-50 text-[var(--on-verm)] text-sm font-semibold rounded transition-opacity"
