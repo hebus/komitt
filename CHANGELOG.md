@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1](https://github.com/hebus/komitt/compare/v0.2.0...v0.2.1) (2026-12-03)
+
+
+### Features
+
+* **dashboard:** add-column button is a centred dashed "+" ([d7ac03b](https://github.com/hebus/komitt/commit/d7ac03bf3fb7dd0fdfeecc1dbf59649e8f079a71))
+* **dashboard:** kanban columns instead of the masonry grid ([59966ae](https://github.com/hebus/komitt/commit/59966ae8fb5d0e215a50a12aed756a7c0d3b7a2b))
+* **dashboard:** kanban columns instead of the masonry grid ([cca0197](https://github.com/hebus/komitt/commit/cca0197947b1c7013d15969660e8bca0cd7bd170))
+* **layout:** compact mode and bottom sheet for the open PR ([6342fa5](https://github.com/hebus/komitt/commit/6342fa57b30d880f3e881b2e1d42de5deefaeebc))
+* **layout:** compact mode and bottom sheet for the open PR ([aba893d](https://github.com/hebus/komitt/commit/aba893dbb77a18a125176aaf203a1a24435a0c43))
+
 ## [0.2.0](https://github.com/hebus/komitt/compare/v0.1.21...v0.2.0) (2026-12-03)
 
 
