@@ -8,6 +8,7 @@ export const DEMO_CONFIG: Config = {
   gitlabToken: "demo",
   gitlabUrl: "https://git.example.com",
   refreshInterval: 60,
+  columns: [],
   highlights: [
     { id: "h1", pattern: "^chore", regex: true, color: "rgba(234, 179, 8, 0.16)", intensity: 100, textAuto: true, textTone: 100 },
     { id: "h2", pattern: "billing", regex: false, color: "rgba(59, 130, 246, 0.18)", intensity: 100, textAuto: true, textTone: 100 },

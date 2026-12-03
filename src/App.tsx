@@ -21,6 +21,7 @@ import { ToastContainer } from "./components/ToastContainer";
 import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
 import { actionToast, makeItem, prKey } from "./lib/pr";
+import { columnOf, withRoot } from "./lib/reorder";
 import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
 import { hideSplash } from "./lib/splash";
@@ -46,7 +47,7 @@ export default function App() {
   const [flash, setFlash] = useState<ActionToastState | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const { config, loading, saveConfig, reorderRepositories } = useConfig();
+  const { config, loading, saveConfig, moveRepository, addColumn, renameColumn, removeColumn } = useConfig();
   // The splash in index.html keeps the loader on screen until the config is in.
   useEffect(() => {
     if (!loading) hideSplash();
@@ -110,6 +111,7 @@ export default function App() {
   );
 
   // ── Data ──
+  const columns = withRoot(config.columns);
   const repoStates: RepoState[] = config.repositories.map((repo, i) => {
     const q = queries[i];
     const items = (q?.data?.prs ?? []).map((pr) => makeItem(config, repo, pr));
@@ -120,11 +122,14 @@ export default function App() {
       error: q?.data?.error ?? (q?.error ? String(q.error) : null),
       lastUpdated: q?.data?.lastUpdated ?? null,
       loading: q?.isFetching ?? false,
+      columnId: columnOf(repo, columns),
     };
   });
   const allItems: Item[] = repoStates.flatMap((r) => r.items);
   const itemsKey = allItems.map((i) => i.key).join("|");
   const selected = allItems.find((i) => i.key === selectedKey) ?? null;
+  // Split view: only the column holding the open PR stays in the sidebar.
+  const activeColumnId = selected ? columnOf(selected.repo, columns) : null;
   const related = selected
     ? allItems.filter(
         (i) =>
@@ -329,8 +334,13 @@ export default function App() {
           onOpenSettings={() => setShowSettings(true)}
           firstLoad={firstLoad}
           wide={wide}
+          columns={columns}
+          activeColumnId={activeColumnId}
           setupNotice={setupNotice}
-          onReorderRepos={reorderRepositories}
+          onMoveRepo={moveRepository}
+          onAddColumn={addColumn}
+          onRenameColumn={renameColumn}
+          onRemoveColumn={removeColumn}
         />
         {selected && (
           <DetailView

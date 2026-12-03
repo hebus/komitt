@@ -299,3 +299,12 @@ body {
     animation: none !important;
   }
 }
+
+/* Board of dashboard columns: scrolls sideways, the carousel buttons do the paging. */
+.kb-hscroll { scrollbar-width: none; }
+.kb-hscroll::-webkit-scrollbar { display: none; }
+
+/* Carousel buttons stay discreet until the pointer (or the keyboard) reaches them. */
+.kb-carousel { opacity: .3; transition: opacity .2s ease; }
+.kb-carousel:hover,
+.kb-carousel:focus-visible { opacity: 1; }

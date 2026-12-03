@@ -42,7 +42,17 @@ export interface Config {
   repositories: RepositoryConfig[];
   /** Ordered, the first matching rule wins. */
   highlights: Highlight[];
+  /** Dashboard columns in display order; the first is the root column. May be empty (see `withRoot`). */
+  columns: ColumnConfig[];
 }
+
+/** A dashboard column (kanban style). */
+export interface ColumnConfig {
+  id: string;
+  name: string;
+}
+
+export const ROOT_COLUMN_ID = "root";
 
 export interface RepositoryConfig {
   id: string;
@@ -51,6 +61,8 @@ export interface RepositoryConfig {
   owner: string;
   name: string;
   label?: string;
+  /** Dashboard column; absent or unknown: the root column. */
+  columnId?: string;
 }
 
 /** Token and base URL of the source a given repository belongs to. */

@@ -7,7 +7,7 @@
         "title": "Komitt Dev",
         "width": 1360,
         "height": 860,
-        "minWidth": 1000,
+        "minWidth": 520,
         "minHeight": 600,
         "decorations": false,
         "backgroundColor": "#0a0a0b"

@@ -34,6 +34,8 @@ interface Press {
   y: number;
   active: boolean;
   scroller: HTMLElement | null;
+  /** Sideways scroller (a board of columns), if any. */
+  hScroller: HTMLElement | null;
 }
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
@@ -42,6 +44,21 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
     if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
   }
   return null;
+}
+
+function scrollParentX(el: HTMLElement | null): HTMLElement | null {
+  for (let node = el?.parentElement ?? null; node; node = node.parentElement) {
+    const overflowX = getComputedStyle(node).overflowX;
+    if ((overflowX === "auto" || overflowX === "scroll") && node.scrollWidth > node.clientWidth) return node;
+  }
+  return null;
+}
+
+/** Scroll speed (px per frame, signed) for a pointer at `pos` within [start, end]: 0 away from the edges. */
+function edgeSpeed(pos: number, start: number, end: number): number {
+  if (pos < start + EDGE) return -MAX_SPEED * Math.min(1, (start + EDGE - pos) / EDGE);
+  if (pos > end - EDGE) return MAX_SPEED * Math.min(1, (pos - (end - EDGE)) / EDGE);
+  return 0;
 }
 
 /** undefined: nothing reorderable under the pointer (keep the previous target) · null: over the dragged one itself. */
@@ -80,13 +97,20 @@ export function useReorder(onReorder: ((fromId: string, toId: string) => void) |
   const tick = useCallback(() => {
     raf.current = 0;
     const p = press.current;
-    if (!p?.active || !p.scroller) return;
-    const rect = p.scroller.getBoundingClientRect();
+    if (!p?.active || (!p.scroller && !p.hScroller)) return;
     let dy = 0;
-    if (p.y < rect.top + EDGE) dy = -MAX_SPEED * Math.min(1, (rect.top + EDGE - p.y) / EDGE);
-    else if (p.y > rect.bottom - EDGE) dy = MAX_SPEED * Math.min(1, (p.y - (rect.bottom - EDGE)) / EDGE);
-    if (dy === 0) return;
-    p.scroller.scrollTop += dy;
+    let dx = 0;
+    if (p.scroller) {
+      const rect = p.scroller.getBoundingClientRect();
+      dy = edgeSpeed(p.y, rect.top, rect.bottom);
+    }
+    if (p.hScroller) {
+      const rect = p.hScroller.getBoundingClientRect();
+      dx = edgeSpeed(p.x, rect.left, rect.right);
+    }
+    if (dy === 0 && dx === 0) return;
+    if (dy !== 0) p.scroller!.scrollTop += dy;
+    if (dx !== 0) p.hScroller!.scrollLeft += dx;
     // The content moved under a still pointer: the target may have changed.
     const over = targetAt(p.x, p.y, p.id);
     setDrag((d) => (d ? { ...d, overId: over === undefined ? d.overId : over } : d));
@@ -133,6 +157,7 @@ export function useReorder(onReorder: ((fromId: string, toId: string) => void) |
         y: e.clientY,
         active: false,
         scroller: scrollParent(e.currentTarget),
+        hScroller: scrollParentX(e.currentTarget),
       };
       // From the press on, not only once the drag starts: a quick flick can leave a small handle
       // (a 44px header, a grip) before its first move event is delivered, and would be lost.
