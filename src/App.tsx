@@ -26,6 +26,9 @@ import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
 import { hideSplash } from "./lib/splash";
 import { withTransition } from "./lib/viewTransition";
+import { loadLayoutMode, saveLayoutMode, useNarrowWindow } from "./lib/layout";
+import type { LayoutMode } from "./lib/layout";
+import { Sheet } from "./components/Sheet";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -42,6 +45,13 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [themeId, setThemeId] = useState(loadThemeId);
+  const [layout, setLayout] = useState<LayoutMode>(loadLayoutMode);
+  const compact = layout === "compact";
+  // The open PR goes into a bottom sheet in compact layout, and in normal layout when the window is too narrow for the split view.
+  const narrow = useNarrowWindow();
+  const sheetMode = compact || narrow;
+  // Compact: the column shown in the list (the switcher picks it).
+  const [compactColumnId, setCompactColumnId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [spinTurns, setSpinTurns] = useState(0);
   const [flash, setFlash] = useState<ActionToastState | null>(null);
@@ -129,7 +139,11 @@ export default function App() {
   const itemsKey = allItems.map((i) => i.key).join("|");
   const selected = allItems.find((i) => i.key === selectedKey) ?? null;
   // Split view: only the column holding the open PR stays in the sidebar.
-  const activeColumnId = selected ? columnOf(selected.repo, columns) : null;
+  const activeColumnId = compact
+    ? columns.find((c) => c.id === compactColumnId)?.id ?? columns[0].id
+    : selected && !narrow
+      ? columnOf(selected.repo, columns)
+      : null;
   const related = selected
     ? allItems.filter(
         (i) =>
@@ -164,7 +178,7 @@ export default function App() {
 
   // Dashboard <-> split view is animated; moving between two open items is not a layout change.
   function selectItem(key: string) {
-    if (selectedKey) setSelectedKey(key);
+    if (sheetMode || selectedKey) setSelectedKey(key);
     else withTransition(() => setSelectedKey(key));
   }
   // Switching tab animates: the highlight glides, the repository cards resize and cross-fade.
@@ -173,7 +187,8 @@ export default function App() {
     withTransition(() => setFilter(next), "tab");
   }
   function backToList() {
-    withTransition(() => setSelectedKey(null));
+    if (sheetMode) setSelectedKey(null);
+    else withTransition(() => setSelectedKey(null));
   }
 
   function refreshAll() {
@@ -249,7 +264,7 @@ export default function App() {
 
   const setupNeeded = !hasToken || !hasRepos;
   // Two modes, "is an item open": the wide list by default, the split view once one is.
-  const wide = !selected;
+  const wide = !compact && (narrow || !selected);
 
   const setupNotice = setupNeeded ? (
     <div
@@ -334,6 +349,8 @@ export default function App() {
           onOpenSettings={() => setShowSettings(true)}
           firstLoad={firstLoad}
           wide={wide}
+          compact={compact}
+          onSelectColumn={setCompactColumnId}
           columns={columns}
           activeColumnId={activeColumnId}
           setupNotice={setupNotice}
@@ -342,7 +359,7 @@ export default function App() {
           onRenameColumn={renameColumn}
           onRemoveColumn={removeColumn}
         />
-        {selected && (
+        {selected && !sheetMode && (
           <DetailView
             item={selected}
             onBack={backToList}
@@ -361,11 +378,39 @@ export default function App() {
         )}
       </div>
 
+      {sheetMode && (
+        <Sheet open={!!selected} onClose={backToList}>
+          {selected && (
+            <DetailView
+              sheet
+              item={selected}
+              onBack={backToList}
+              related={related}
+              detail={detail}
+              onSelect={selectItem}
+              onAction={runAction}
+              actionBusy={action.isPending}
+              onReplayJob={replayJob}
+              replayingJobId={retryJob.isPending ? retryJob.variables?.stage.jobId ?? null : null}
+              onCopyLink={copyLink}
+              onOpen={openItem}
+              onRefresh={refreshAll}
+              spinTurns={spinTurns}
+            />
+          )}
+        </Sheet>
+      )}
+
       {showSettings && (
         <Settings
           config={config}
           themeId={themeId}
           onThemeChange={setThemeId}
+          layout={layout}
+          onLayoutChange={(mode) => {
+            setLayout(mode);
+            saveLayoutMode(mode);
+          }}
           onSave={saveConfig}
           updater={updater}
           onClose={() => setShowSettings(false)}

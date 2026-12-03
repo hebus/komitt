@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, RefreshCw, Palette, Highlighter, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, RefreshCw, Palette, Highlighter, KeyRound, FolderGit2, SlidersHorizontal, Info, Columns3, Smartphone } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
 import { THEMES } from "../lib/themes";
+import type { LayoutMode } from "../lib/layout";
 import { reorderById } from "../lib/reorder";
 import { useReorder } from "../hooks/useReorder";
 import { ProviderIcon } from "./ProviderIcon";
@@ -27,6 +28,9 @@ interface Props {
   themeId: string;
   /** Applied immediately (a preview), no need to press Save. */
   onThemeChange: (id: string) => void;
+  layout: LayoutMode;
+  /** Applied immediately too. */
+  onLayoutChange: (mode: LayoutMode) => void;
   onSave: (config: Config) => Promise<void>;
   onClose: () => void;
   onTestNotification: () => void;
@@ -36,11 +40,16 @@ interface Props {
 function AppearanceSection({
   themeId,
   onThemeChange,
+  layout,
+  onLayoutChange,
 }: {
   themeId: string;
   onThemeChange: (id: string) => void;
+  layout: LayoutMode;
+  onLayoutChange: (mode: LayoutMode) => void;
 }) {
   return (
+    <div className="flex flex-col gap-6">
     <div className="flex flex-col gap-3">
       <div>
         <h3 className={headingCls}>Theme</h3>
@@ -80,8 +89,53 @@ function AppearanceSection({
         })}
       </div>
     </div>
+
+    <div className="flex flex-col gap-3">
+      <div>
+        <h3 className={headingCls}>Layout</h3>
+        <p className={hintCls}>
+          Normal shows the dashboard of columns, with the open pull request next to the list. Compact is the phone
+          layout: one column at a time, and the pull request opens in a sheet sliding up from the bottom. It applies
+          right away.
+        </p>
+      </div>
+      <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-2">
+        {LAYOUTS.map((l) => {
+          const active = l.id === layout;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onLayoutChange(l.id)}
+              className="flex items-center gap-3 px-3 py-2.5 rounded border text-left transition-colors"
+              style={{
+                background: "var(--c-bg)",
+                borderColor: active ? "var(--verm)" : "var(--c-border)",
+                boxShadow: active ? "0 0 0 1px var(--verm)" : "none",
+              }}
+            >
+              <span aria-hidden="true" className="shrink-0" style={{ color: active ? "var(--verm)" : "var(--c-text-muted)" }}>
+                <l.icon size={22} />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-sm font-medium text-[var(--c-text)]">{l.label}</span>
+                <span className="text-xs text-[var(--c-text-muted)]">{l.hint}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+    </div>
   );
 }
+
+const LAYOUTS: { id: LayoutMode; label: string; hint: string; icon: LucideIcon }[] = [
+  { id: "normal", label: "Normal", hint: "Columns and split view", icon: Columns3 },
+  { id: "compact", label: "Compact", hint: "One column, bottom sheet", icon: Smartphone },
+];
 
 function RepoInput({
   repo,
@@ -350,7 +404,7 @@ function AboutSection({ version, updater }: { version: string | null; updater: U
   );
 }
 
-export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTestNotification, updater }: Props) {
+export function Settings({ config, themeId, onThemeChange, layout, onLayoutChange, onSave, onClose, onTestNotification, updater }: Props) {
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [category, setCategory] = useState<Category>(CATEGORIES[0].id);
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -490,7 +544,9 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
             aria-labelledby={`settings-tab-${category}`}
             className="min-w-0 flex-1 overflow-y-auto px-6 py-5"
           >
-            {category === "appearance" && <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} />}
+            {category === "appearance" && (
+              <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} layout={layout} onLayoutChange={onLayoutChange} />
+            )}
 
             {category === "highlights" && (
               <HighlightRules
