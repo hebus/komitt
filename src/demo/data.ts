@@ -61,8 +61,12 @@ const ROWS: Row[] = [
 const user = (login: string) => ({ login, avatarUrl: "" });
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
+/** Repositories that do not require an approval to merge: a passing pipeline is enough. */
+const NO_APPROVAL_NEEDED = new Set(["harbor"]);
+
 function toPr(r: Row): PullRequest {
-  const mergeable = !r.draft && !r.conflicts && r.pipe === "passed" && r.approved;
+  const mergeable =
+    !r.draft && !r.conflicts && r.pipe === "passed" && (r.approved || NO_APPROVAL_NEEDED.has(r.repo));
   return {
     number: r.n,
     title: r.title,

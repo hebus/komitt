@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArrowDownToLine, Ban, Check, GitMerge, GitPullRequest, LoaderCircle, RotateCcw } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { PrDetail, PrAction } from "../types";
 import { providerLabel, timeAgo } from "../types";
 import {
@@ -13,6 +12,7 @@ import {
   isApproved,
   kindVars,
   labelDot,
+  otherActions,
   pipelineState,
   prTermLong,
   stageKind,
@@ -20,6 +20,7 @@ import {
 import type { Item, Kind } from "../lib/pr";
 import { Avatar, PrRow, RefreshIcon } from "./Sidebar";
 import { PrNumberLink } from "./PrNumberLink";
+import { ACTION_ICON, ActionMenu } from "./ActionMenu";
 import { Markdown } from "./Markdown";
 import { KomittLoader } from "./Logo";
 
@@ -51,17 +52,6 @@ const VALUE_ROW: CSSProperties = {
   alignItems: "center",
   gap: 6,
   minHeight: 24,
-};
-
-/** Icon of the main action button, by action (or by label for the two disabled states). */
-const ACTION_ICON: Record<string, LucideIcon | undefined> = {
-  mark_ready: GitPullRequest,
-  rebase: ArrowDownToLine, // "Rebase" on GitLab, "Update branch" on GitHub: pull the target in
-  retry_pipeline: RotateCcw,
-  approve: Check,
-  merge: GitMerge,
-  "Pipeline running…": LoaderCircle,
-  Blocked: Ban,
 };
 
 const PIPE_LABEL = { passed: "Passed", failed: "Failed", running: "Running", none: "None" } as const;
@@ -251,6 +241,7 @@ function DetailBody({
   };
 
   const mainDisabled = !act.enabled || actionBusy;
+  const hasMenu = otherActions(item).length > 0;
   const ActionIcon = ACTION_ICON[act.action ?? (act.enabled ? "" : act.label)];
   function runMain() {
     if (mainDisabled || !act.action) return;
@@ -341,6 +332,7 @@ function DetailBody({
                 <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
               </svg>
             </button>
+            <div style={{ display: "flex" }}>
             <button
               onClick={runMain}
               aria-disabled={mainDisabled}
@@ -351,7 +343,7 @@ function DetailBody({
                 height: 40,
                 padding: "0 18px",
                 border: 0,
-                borderRadius: 8,
+                borderRadius: hasMenu ? "8px 0 0 8px" : 8,
                 background: mainDisabled ? "var(--raised)" : "var(--verm)",
                 color: mainDisabled ? "var(--sub)" : "var(--on-verm)",
                 fontFamily: "inherit",
@@ -371,6 +363,14 @@ function DetailBody({
               {actionBusy && <LoaderCircle size={16} className="kb-spin" aria-hidden="true" />}
               {actionBusy ? "Working…" : confirming ? "Confirm merge?" : act.label}
             </button>
+            <ActionMenu
+              item={item}
+              busy={actionBusy}
+              onAction={onAction}
+              background={mainDisabled ? "var(--raised)" : "var(--verm)"}
+              color={mainDisabled ? "var(--sub)" : "var(--on-verm)"}
+            />
+            </div>
           </div>
         </div>
         <h1

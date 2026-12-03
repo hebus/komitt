@@ -27,6 +27,8 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
     case "fetch_viewer":
       return { login: "ada", name: "Ada Lin", avatarUrl: "" } as T;
     case "run_pr_action":
+      // Recorded so a browser test can see which action would have run.
+      ((window as unknown as { __demoActions?: unknown[] }).__demoActions ??= []).push(`${args.repo}#${args.number}:${args.action}`);
       await wait(500);
       return undefined as T;
     case "check_pr_merged":
