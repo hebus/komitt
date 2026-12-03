@@ -87,9 +87,16 @@ fn read_legacy_config(app: &tauri::AppHandle) -> Option<Config> {
     parse_legacy_store(&contents)
 }
 
+/// The settings file, in the folder every build shares (installed app and `tauri dev`), see `shared`.
+/// An absolute path: the store plugin only prefixes relative ones with the running app's own folder.
+fn config_store(app: &tauri::AppHandle) -> Result<std::sync::Arc<tauri_plugin_store::Store<tauri::Wry>>, String> {
+    let path = super::shared::shared_dir(app)?.join("config.json");
+    app.store(path).map_err(|e| e.to_string())
+}
+
 #[command]
 pub fn get_config(app: tauri::AppHandle) -> Result<Config, String> {
-    let store = app.store("config.json").map_err(|e| e.to_string())?;
+    let store = config_store(&app)?;
 
     let Some(raw) = store.get("config") else {
         // First launch of Komitt: take over the settings of the old "PR Dashboard"
@@ -240,7 +247,7 @@ mod tests {
 
 #[command]
 pub fn save_config(app: tauri::AppHandle, config: Config) -> Result<(), String> {
-    let store = app.store("config.json").map_err(|e| e.to_string())?;
+    let store = config_store(&app)?;
     store.set(
         "config",
         serde_json::to_value(&config).map_err(|e| e.to_string())?,

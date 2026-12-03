@@ -5,6 +5,8 @@
  *  To add a theme: add a `.kb-<id>{…}` block with the same variables to a
  *  stylesheet imported by index.css, then register it here. Nothing else
  *  needs to change: the Settings > Appearance selector reads this list. */
+import { uiStorage } from "./uiState";
+
 export interface ThemeDef {
   id: string;
   label: string;
@@ -37,12 +39,8 @@ export function isThemeId(id: string | null | undefined): id is string {
 }
 
 export function loadThemeId(): string {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return isThemeId(stored) ? stored : DEFAULT_THEME_ID;
-  } catch {
-    return DEFAULT_THEME_ID;
-  }
+  const stored = uiStorage.getItem(STORAGE_KEY);
+  return isThemeId(stored) ? stored : DEFAULT_THEME_ID;
 }
 
 /** Puts the theme class on <html> (so <body> and portals follow it too). */
@@ -50,9 +48,6 @@ export function applyTheme(id: string): void {
   const root = document.documentElement;
   for (const t of THEMES) root.classList.remove(`kb-${t.id}`);
   root.classList.add(`kb-${isThemeId(id) ? id : DEFAULT_THEME_ID}`);
-  try {
-    localStorage.setItem(STORAGE_KEY, id);
-  } catch {
-    /* storage unavailable: the theme just won't persist */
-  }
+  // Shared between the installed app and the dev build (see uiState.ts).
+  uiStorage.setItem(STORAGE_KEY, id);
 }
