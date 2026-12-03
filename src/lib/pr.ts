@@ -170,22 +170,42 @@ export function countFor(items: Item[], tab: FilterStatus): number {
   return items.filter((i) => matchesFilter(i, tab)).length;
 }
 
-export function matchesSearch(item: Item, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** `#29564` or `#ES-29564`: a ticket id in the title, the branch names or the description. The whole id
+ *  has to be there, as a word of its own (`#29` matches neither "v29" nor "ES-295"), and it may carry a
+ *  project key in front (`ES-29564` for `#29564`). */
+function mentionsTicket(item: Item, ref: string): boolean {
   const { pr } = item;
-  const hay = [
-    prKey(item),
-    String(pr.number),
-    pr.title,
-    pr.author.login,
-    pr.baseRefName,
-    pr.headRefName,
-    item.repoLabel,
-  ]
+  const text = [pr.title, pr.headRefName, pr.baseRefName, pr.description ?? ""].join("\n").toLowerCase();
+  return new RegExp(`(?:^|[^a-z0-9])(?:[a-z][a-z0-9]*[-_])?${escapeRegExp(ref.toLowerCase())}(?![a-z0-9])`).test(text);
+}
+
+function matchesTerm(item: Item, term: string): boolean {
+  const { pr } = item;
+  // `!412`: the number of the PR/MR (on GitHub too, whose own prefix is `#`). The whole number, so `!41` does not match 412.
+  if (term.startsWith("!")) {
+    const number = term.slice(1);
+    return !number || String(pr.number) === number;
+  }
+  if (term.startsWith("#")) {
+    const ref = term.slice(1);
+    return !ref || mentionsTicket(item, ref);
+  }
+  const hay = [prKey(item), String(pr.number), pr.title, pr.author.login, pr.baseRefName, pr.headRefName, item.repoLabel]
     .join(" ")
     .toLowerCase();
-  return hay.includes(q);
+  return hay.includes(term.toLowerCase());
+}
+
+/** Words separated by spaces, all of which must match: plain text anywhere in the row, `!123` the PR/MR
+ *  number, `#ES-123` a ticket id mentioned by the PR/MR. */
+export function matchesSearch(item: Item, query: string): boolean {
+  return query
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => matchesTerm(item, term));
 }
 
 // ── Grouping ────────────────────────────────────────────────────────────────

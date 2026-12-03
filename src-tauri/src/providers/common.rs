@@ -70,6 +70,18 @@ pub struct PullRequest {
     pub labels: Vec<Label>,
     pub requested_reviewers: Vec<Reviewer>,
     pub approvers: Vec<Reviewer>,
+    /// Start of the description, only there to be searched (ticket ids): the detail view fetches the
+    /// whole thing. See `clip_description`.
+    #[serde(default)]
+    pub description: String,
+}
+
+/// How much of a description the list carries: enough to find a ticket id, without letting a huge
+/// body (pasted logs, images as base64) bloat the payload of 50 PRs.
+const DESCRIPTION_SEARCH_CHARS: usize = 4000;
+
+pub fn clip_description(text: Option<String>) -> String {
+    text.map(|t| t.chars().take(DESCRIPTION_SEARCH_CHARS).collect()).unwrap_or_default()
 }
 
 #[derive(Serialize, Debug)]
@@ -365,6 +377,13 @@ pub async fn get_json<T: serde::de::DeserializeOwned>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn description_is_clipped_for_the_list_and_may_be_absent() {
+        assert_eq!(clip_description(None), "");
+        assert_eq!(clip_description(Some("ES-1".into())), "ES-1");
+        assert_eq!(clip_description(Some("é".repeat(5000))).chars().count(), 4000);
+    }
+
     use super::*;
 
     fn ev(text: &str, time: &str) -> ActivityEvent {

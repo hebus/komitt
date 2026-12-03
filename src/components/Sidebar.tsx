@@ -485,7 +485,8 @@ export function Sidebar({
           onKeyDown={(e) => {
             if (e.key === "Escape") onSearchChange("");
           }}
-          placeholder="Search PRs / MRs…"
+          placeholder="Search PRs / MRs…  (!123, #ES-123)"
+          title="Words are combined. !123: the PR/MR number. #ES-123: a ticket id in the title, branches or description."
           style={{
             flex: 1,
             minWidth: 0,
@@ -521,8 +522,8 @@ export function Sidebar({
             Ctrl K
           </span>
         )}
-        {!wide && (
         {compact && onLayoutChange && <LayoutToggle layout="compact" onChange={onLayoutChange} inline />}
+        {!wide && (
           <RefreshButton
             onClick={onRefresh}
             disabled={!canRefresh}

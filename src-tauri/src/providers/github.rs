@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use super::common::{
-    duration_between, finalize_activity, get_json, normalize_hex, send_checked, ActivityEvent,
+    clip_description, duration_between, finalize_activity, get_json, normalize_hex, send_checked, ActivityEvent,
     Label, PipelineStage, PrAction, PrDetail, PullRequest, Reviewer, ReviewerState, Viewer,
 };
 
@@ -91,6 +91,8 @@ struct GqlPR {
     title: String,
     url: String,
     #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
     is_draft: bool,
     created_at: String,
     updated_at: String,
@@ -139,6 +141,7 @@ query GetOpenPRs($owner: String!, $repo: String!, $first: Int!) {
         number
         title
         url
+        body
         isDraft
         createdAt
         updatedAt
@@ -321,6 +324,7 @@ fn map_pr(pr: GqlPR) -> PullRequest {
             .collect(),
         requested_reviewers,
         approvers,
+        description: clip_description(pr.body),
     }
 }
 

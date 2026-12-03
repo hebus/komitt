@@ -167,6 +167,8 @@ export interface PullRequest {
   labels: Label[];
   requestedReviewers: Reviewer[];
   approvers: Reviewer[];
+  /** Start of the description, for the search only (a ticket id may only be there). */
+  description?: string;
 }
 
 export interface RepoPRs {

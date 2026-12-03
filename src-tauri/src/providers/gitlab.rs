@@ -3,7 +3,7 @@ use serde::Deserialize;
 use std::collections::HashSet;
 
 use super::common::{
-    absolutize, finalize_activity, get_json, normalize_hex, send_checked, strip_markdown,
+    absolutize, clip_description, finalize_activity, get_json, normalize_hex, send_checked, strip_markdown,
     ActivityEvent, Label, PipelineStage, PrAction, PrDetail, PullRequest, Reviewer, ReviewerState,
     Viewer,
 };
@@ -68,6 +68,8 @@ struct GqlMr {
     title: String,
     web_url: String,
     #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
     draft: bool,
     created_at: String,
     updated_at: String,
@@ -122,6 +124,7 @@ query GetOpenMRs($fullPath: ID!, $first: Int!) {
         iid
         title
         webUrl
+        description
         draft
         createdAt
         updatedAt
@@ -346,6 +349,7 @@ fn map_mr(base_url: &str, mr: GqlMr) -> Option<PullRequest> {
             .unwrap_or_default(),
         requested_reviewers: user_nodes(&mr.reviewers).iter().map(to_reviewer).collect(),
         approvers: user_nodes(&mr.approved_by).iter().map(to_reviewer).collect(),
+        description: clip_description(mr.description),
     })
 }
 
