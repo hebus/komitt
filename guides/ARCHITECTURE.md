@@ -9,7 +9,7 @@ Application desktop Tauri 2 + React 19 qui affiche en temps réel les Pull Reque
 | Couche | Technologie | Rôle |
 |--------|-------------|------|
 | Frontend | React 19 + TypeScript | UI, état local, polling |
-| Build frontend | Vite 7 | Dev server (port 1420), bundling |
+| Build frontend | Vite 7 | Dev server (port 1430 for `tauri dev` / Komitt Dev, 1420 for a plain `npm run dev`), bundling |
 | Styles | Tailwind CSS 4 + CSS variables | Utility-first, theming light/dark |
 | Async/Cache | TanStack React Query 5 | Fetching, polling, invalidation |
 | Desktop shell | Tauri 2 (Rust) | Fenêtre native, commandes |

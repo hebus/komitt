@@ -5,6 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
+// 1420 by default; `npm run tauri dev` (Komitt Dev) sets 1430 so it can run next to another project on 1420.
+// @ts-expect-error process is a nodejs global
+const port = Number(process.env.KOMITT_DEV_PORT) || 1420;
 
 export default defineConfig(async ({ mode }) => ({
   plugins: [react(), tailwindcss()],
@@ -19,14 +22,14 @@ export default defineConfig(async ({ mode }) => ({
       : undefined,
   clearScreen: false,
   server: {
-    port: 1420,
+    port,
     strictPort: true,
     host: host || false,
     hmr: host
       ? {
           protocol: "ws",
           host,
-          port: 1421,
+          port: port + 1,
         }
       : undefined,
     watch: {
