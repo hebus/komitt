@@ -424,26 +424,40 @@ export function Sidebar({
                     }}
                   />
                 )}
-                {t.label}
-                {badge && (
-                  <span
-                    style={{
+                {/* The label is a transition layer of its own, stacked above the pill (index.css):
+                    otherwise the pill's layer, which is opaque, paints over the text while it glides. */}
+                <span
+                  style={
+                    {
                       display: "inline-flex",
                       alignItems: "center",
-                      justifyContent: "center",
-                      minWidth: 18,
-                      height: 18,
-                      padding: "0 5px",
-                      borderRadius: 9,
-                      background: badge.bg,
-                      color: badge.fg,
-                      fontSize: 11,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {countFor(allItems, t.id)}
-                  </span>
-                )}
+                      gap: 5,
+                      viewTransitionName: `kb-tab-label-${t.id}`,
+                      viewTransitionClass: "kb-tab-label",
+                    } as CSSProperties
+                  }
+                >
+                  {t.label}
+                  {badge && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minWidth: 18,
+                        height: 18,
+                        padding: "0 5px",
+                        borderRadius: 9,
+                        background: badge.bg,
+                        color: badge.fg,
+                        fontSize: 11,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {countFor(allItems, t.id)}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}

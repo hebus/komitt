@@ -284,6 +284,14 @@ body {
 :root[data-vt="tab"]::view-transition-new(root) {
   animation-duration: 0.15s;
 }
+/* The toggle's highlight glides above the toggle, and the labels above the highlight. Without this
+   the highlight's opaque layer paints over the label of the tab it passes (and lands on). */
+::view-transition-group(kb-tab-pill) {
+  z-index: 1;
+}
+::view-transition-group(.kb-tab-label) {
+  z-index: 2;
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
