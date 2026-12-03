@@ -866,31 +866,33 @@ function Board({
                     flex: "1 1 0",
                     minHeight: 0,
                     overflowY: "auto",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 16,
-                    padding: "4px 4px 24px",
                     borderRadius: 12,
                     background: over ? "color-mix(in srgb, var(--verm) 8%, transparent)" : "transparent",
                     boxShadow: over ? "inset 0 0 0 2px var(--verm)" : "inset 0 0 0 2px transparent",
                     transition: "background .15s ease, box-shadow .15s ease",
                   }}
                 >
-                  {inColumn.map(renderRepo)}
-                  {inColumn.length === 0 && (
-                    <div
-                      style={{
-                        padding: "32px 16px",
-                        border: "1px dashed var(--bd)",
-                        borderRadius: 12,
-                        textAlign: "center",
-                        fontSize: 13,
-                        color: "var(--sub2)",
-                      }}
-                    >
-                      Drop a repository here
-                    </div>
-                  )}
+                  {/* The padding lives here, not on the scroller: a sticky repository header sticks to the
+                      scroller's edge, so padding on the scroller would let cards scroll above the header.
+                      Same 4px at both ends, so the last card ends where the scrollbar does; the space above
+                      the footer comes from the list container around the board. */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "4px" }}>
+                    {inColumn.map(renderRepo)}
+                    {inColumn.length === 0 && (
+                      <div
+                        style={{
+                          padding: "32px 16px",
+                          border: "1px dashed var(--bd)",
+                          borderRadius: 12,
+                          textAlign: "center",
+                          fontSize: 13,
+                          color: "var(--sub2)",
+                        }}
+                      >
+                        Drop a repository here
+                      </div>
+                    )}
+                  </div>
                 </div>
               </section>
             );
