@@ -1015,7 +1015,8 @@ function AddColumn({ onAdd }: { onAdd: (name: string) => void }) {
   }
 
   return (
-    <div style={{ flex: "0 0 auto", width: 200, paddingTop: 2 }}>
+    // Centred vertically, right after the last column.
+    <div style={{ flex: "0 0 auto", alignSelf: "center", width: adding ? 200 : 44 }}>
       {adding ? (
         <input
           autoFocus
@@ -1048,26 +1049,24 @@ function AddColumn({ onAdd }: { onAdd: (name: string) => void }) {
         />
       ) : (
         <button
+          className="kb-ib"
+          aria-label="Add column"
+          title="Add column"
           onClick={() => setAdding(true)}
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            gap: 6,
-            width: "100%",
-            height: 36,
+            width: 44,
+            height: 44,
             border: "1px dashed var(--bd)",
-            borderRadius: 10,
+            borderRadius: 12,
             background: "transparent",
             color: "var(--sub)",
-            fontFamily: "inherit",
-            fontSize: 13,
-            fontWeight: 500,
             cursor: "pointer",
           }}
         >
-          <Plus size={14} />
-          Add column
+          <Plus size={18} />
         </button>
       )}
     </div>
