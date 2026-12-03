@@ -251,15 +251,15 @@ export interface MenuAction {
 }
 
 /** The other steps the PR can take besides its main action, so a PR that needs no approval can be
- *  merged right away. A draft only has "Mark as ready". */
+ *  merged right away. "Approve" is always offered (the host decides whether it still applies);
+ *  a draft has nothing else besides its main "Mark as ready". */
 export function otherActions(item: Item): MenuAction[] {
   const { pr, repo } = item;
-  if (pr.isDraft) return [];
+  const approve: MenuAction = { action: "approve", label: "Approve", enabled: true };
+  if (pr.isDraft) return [approve];
   const main = actionFor(item).action;
   const pipe = pipelineState(pr);
-  const list: MenuAction[] = [];
-
-  if (!isApproved(pr)) list.push({ action: "approve", label: "Approve", enabled: true });
+  const list: MenuAction[] = [approve];
 
   const blocked = pr.hasConflicts
     ? "Has conflicts"
