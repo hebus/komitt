@@ -1,7 +1,16 @@
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import type { Highlight } from "../types";
 import { generateId } from "../types";
-import { HIGHLIGHT_PALETTE, highlightError, isPaletteColor, isValidColor } from "../lib/highlight";
+import {
+  HIGHLIGHT_PALETTE,
+  INTENSITY_DEFAULT,
+  INTENSITY_MAX,
+  INTENSITY_MIN,
+  highlightError,
+  isPaletteColor,
+  isValidColor,
+  withIntensity,
+} from "../lib/highlight";
 import { reorderById } from "../lib/reorder";
 import { useReorder } from "../hooks/useReorder";
 import { ReorderGhost } from "./ReorderGhost";
@@ -27,6 +36,8 @@ function RuleRow({
   const custom = !isPaletteColor(rule.color);
   const customInvalid = custom && !isValidColor(rule.color);
   const patternInvalid = rule.regex && error === "Invalid regular expression";
+  const intensity = Number.isFinite(rule.intensity) ? rule.intensity : INTENSITY_DEFAULT;
+  const shown = isValidColor(rule.color) ? withIntensity(rule.color, intensity) : null;
 
   return (
     <div
@@ -133,6 +144,45 @@ function RuleRow({
         </div>
         {error && <span className="text-xs text-[var(--c-red)]">{error}: this rule is ignored.</span>}
       </div>
+
+      <div className="flex flex-wrap items-center gap-3 pl-[42px]">
+        <label className="flex items-center gap-2 text-xs text-[var(--c-text-muted)]">
+          Faded
+          <input
+            type="range"
+            min={INTENSITY_MIN}
+            max={INTENSITY_MAX}
+            step={10}
+            value={intensity}
+            onChange={(e) => onUpdate({ ...rule, intensity: Number(e.target.value) })}
+            aria-label="Intensity"
+            className="w-40"
+            style={{ accentColor: "var(--verm)" }}
+          />
+          Bright
+        </label>
+        <span className="w-10 text-xs font-mono text-[var(--c-text-muted)]">{intensity}%</span>
+        {intensity !== INTENSITY_DEFAULT && (
+          <button
+            type="button"
+            onClick={() => onUpdate({ ...rule, intensity: INTENSITY_DEFAULT })}
+            className="text-xs underline text-[var(--c-text-muted)] hover:text-[var(--c-text)]"
+          >
+            Reset
+          </button>
+        )}
+        <span
+          aria-hidden="true"
+          className="ml-auto truncate rounded border border-[var(--c-border)] px-2 py-1 text-xs text-[var(--c-text)]"
+          style={{
+            width: 190,
+            backgroundColor: "var(--c-bg)",
+            backgroundImage: shown ? `linear-gradient(${shown}, ${shown})` : undefined,
+          }}
+        >
+          {rule.pattern.trim() || "Sample PR title"}
+        </span>
+      </div>
     </div>
   );
 }
@@ -150,7 +200,7 @@ export function HighlightRules({
   function add() {
     onChange([
       ...highlights,
-      { id: generateId(), pattern: "", regex: false, color: HIGHLIGHT_PALETTE[2].color },
+      { id: generateId(), pattern: "", regex: false, color: HIGHLIGHT_PALETTE[2].color, intensity: INTENSITY_DEFAULT },
     ]);
   }
 

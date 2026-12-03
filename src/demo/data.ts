@@ -9,8 +9,8 @@ export const DEMO_CONFIG: Config = {
   gitlabUrl: "https://git.example.com",
   refreshInterval: 60,
   highlights: [
-    { id: "h1", pattern: "^chore", regex: true, color: "rgba(234, 179, 8, 0.16)" },
-    { id: "h2", pattern: "billing", regex: false, color: "rgba(59, 130, 246, 0.18)" },
+    { id: "h1", pattern: "^chore", regex: true, color: "rgba(234, 179, 8, 0.16)", intensity: 100 },
+    { id: "h2", pattern: "billing", regex: false, color: "rgba(59, 130, 246, 0.18)", intensity: 100 },
   ],
   repositories: [
     { id: "aurora", provider: "gitlab", owner: "acme", name: "aurora", label: "Aurora" },

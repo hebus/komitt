@@ -31,7 +31,7 @@ pub struct RepositoryConfig {
 /// A sidebar highlight: PRs whose title matches `pattern` get `color` as their row background.
 /// Rules are ordered, the first match wins. The front end owns their meaning (plain text or
 /// regex, which colours are valid); the backend only keeps them.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Highlight {
     #[serde(default)]
@@ -44,6 +44,26 @@ pub struct Highlight {
     /// Any CSS colour, typically an rgba() with some transparency.
     #[serde(default)]
     pub color: String,
+    /// How strong the colour shows, in percent of what it is as written: 100 leaves it alone,
+    /// less fades it, more makes it brighter.
+    #[serde(default = "default_intensity")]
+    pub intensity: u32,
+}
+
+fn default_intensity() -> u32 {
+    100
+}
+
+impl Default for Highlight {
+    fn default() -> Self {
+        Highlight {
+            id: String::new(),
+            pattern: String::new(),
+            regex: false,
+            color: String::new(),
+            intensity: default_intensity(),
+        }
+    }
 }
 
 // Every field carries a `default` on purpose: `get_config` falls back to
@@ -200,6 +220,8 @@ mod tests {
         assert!(config.highlights[1].regex);
         // A rule missing its fields is kept as is, not dropped: the UI shows it as incomplete.
         assert_eq!(config.highlights[2], Highlight { id: "c".into(), ..Default::default() });
+        // No intensity stored means "as written", not "invisible".
+        assert_eq!(config.highlights[0].intensity, 100);
     }
 
     #[test]

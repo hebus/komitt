@@ -23,6 +23,8 @@ export interface Highlight {
   regex: boolean;
   /** Any CSS colour, typically an rgba() with some transparency. */
   color: string;
+  /** Percent of the colour as written: 100 leaves it alone, less fades it, more brightens it. */
+  intensity: number;
 }
 
 export interface Config {
