@@ -1,6 +1,6 @@
 [package]
 name = "komitt"
-version = "0.1.21"
+version = "0.2.0"
 description = "Komitt: GitHub and GitLab pull request dashboard"
 authors = ["you"]
 edition = "2021"

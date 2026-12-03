@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.2.0](https://github.com/hebus/komitt/compare/v0.1.21...v0.2.0) (2026-12-03)
+
+
+### Features
+
+* **config:** share the settings between the dev build and the installed app ([9106ad9](https://github.com/hebus/komitt/commit/9106ad9eb29ad92c2e3be1d36d186f96b986f7fc))
+* **detail:** a menu next to the main action for the other steps ([c7c2ab4](https://github.com/hebus/komitt/commit/c7c2ab499d65c110703a92f7c4cadd00632f8448))
+* **highlights:** colour the sidebar rows whose title matches a rule ([fb76b7c](https://github.com/hebus/komitt/commit/fb76b7c8dcf26569dc6a107e4189768f91e2aa8d))
+* **highlights:** faded to bright intensity per rule ([1407a28](https://github.com/hebus/komitt/commit/1407a28d2da31b33263907d975d13ceb2d660317))
+* **highlights:** text colour per rule, automatic for contrast ([7b6ab59](https://github.com/hebus/komitt/commit/7b6ab594810ba391092439845ebbd9b48fe65dee))
+* Komitt Dev build for npm run tauri dev ([b91914f](https://github.com/hebus/komitt/commit/b91914f7cd9e33e51f747ae5bf46b588d1af43cd))
+* **pipeline:** replay a single job of a pipeline ([878dba2](https://github.com/hebus/komitt/commit/878dba2d4fd67514df2c4e60d477d1d04ff58c47))
+* settings rework, highlights, action menu, job replay, Komitt Dev build ([af62265](https://github.com/hebus/komitt/commit/af62265097759c0beceeca42f849edc603b80967))
+* **settings:** categories on the left, content on the right, like Tracket ([a233fe3](https://github.com/hebus/komitt/commit/a233fe3baa15b01fb11a1e05005338431e476e79))
+* **settings:** General first, Check for updates in About; restore the updater ([880c4cc](https://github.com/hebus/komitt/commit/880c4cc4c813842ef2a1792cfcec2b911d244136))
+* **sidebar:** show all the PR labels under the author and date ([f621b7e](https://github.com/hebus/komitt/commit/f621b7e65af64743abe9ea103e72c673d6bcde0f))
+* the PR number is a link to the provider's page ([049650c](https://github.com/hebus/komitt/commit/049650c280d3e333ade1e8c49aa12096eacddfa7))
+
+
+### Bug Fixes
+
+* **settings:** notifications are in-app, not OS notifications ([a9a0519](https://github.com/hebus/komitt/commit/a9a05199dcf60a37cbe4e1def5cd1b6adc043a2f))
+* **sidebar:** tab labels no longer vanish under the sliding highlight ([5ad4566](https://github.com/hebus/komitt/commit/5ad456662a9c74a710eed0ee080912561a09a365))
+
+
+### Miscellaneous Chores
+
+* release 0.2.0 ([e900c85](https://github.com/hebus/komitt/commit/e900c851e009c523f9b1ded5e1c0b7c272128668))
+
 ## [0.1.21](https://github.com/hebus/komitt/compare/v0.1.20...v0.1.21) (2026-12-02)
 
 
