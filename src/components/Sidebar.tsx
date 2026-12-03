@@ -154,8 +154,11 @@ interface Props {
   wide: boolean;
   /** Dashboard columns in display order (the first is the root one, which can't be deleted). */
   columns: ColumnConfig[];
-  /** Split view: the only column shown, the one holding the open PR. */
+  /** Split view: the only column shown, the one holding the open PR. Compact: the column picked in the switcher. */
   activeColumnId: string | null;
+  /** Phone layout: the list fills the window, one column at a time (a switcher picks it). */
+  compact?: boolean;
+  onSelectColumn?: (id: string) => void;
   /** Replaces the list when the app still needs a token or a repository. */
   setupNotice?: ReactNode;
   /** Wide list only: a repository card was dropped onto another card (`toId` = its id) or onto a column (`col:<id>`). */
@@ -184,6 +187,8 @@ export function Sidebar({
   wide,
   columns,
   activeColumnId,
+  compact = false,
+  onSelectColumn,
   setupNotice,
   onMoveRepo,
   onAddColumn,
@@ -320,14 +325,14 @@ export function Sidebar({
       style={{
         position: "relative",
         viewTransitionName: "kb-aside",
-        flex: wide ? "1 1 100%" : "0 0 auto",
-        width: wide ? undefined : sidebarWidth,
+        flex: wide || compact ? "1 1 100%" : "0 0 auto",
+        width: wide || compact ? undefined : sidebarWidth,
         minWidth: 0,
         minHeight: 0,
         display: "flex",
         flexDirection: "column",
         background: wide ? "var(--bg)" : "var(--side)",
-        borderRight: wide ? "0" : "1px solid var(--line)",
+        borderRight: wide || compact ? "0" : "1px solid var(--line)",
       }}
     >
       {/* Wide list: the refresh button sits in the window's top right corner. */}
@@ -546,6 +551,10 @@ export function Sidebar({
         </div>
       </div>
 
+      {compact && columns.length > 1 && (
+        <ColumnSwitcher columns={columns} repos={repos} activeId={activeColumnId} onSelect={(id) => onSelectColumn?.(id)} />
+      )}
+
       </div>
 
       {/* List */}
@@ -678,6 +687,61 @@ export function Avatar({ login, size = 16, fontSize }: { login: string; size?: n
     >
       {a.ini}
     </span>
+  );
+}
+
+/** Compact layout: the columns as a row of pills, one is shown at a time. */
+function ColumnSwitcher({
+  columns,
+  repos,
+  activeId,
+  onSelect,
+}: {
+  columns: ColumnConfig[];
+  repos: RepoState[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Columns"
+      className="kb-hscroll"
+      style={{ display: "flex", gap: 6, flex: "none", overflowX: "auto", padding: "8px 10px", borderBottom: "1px solid var(--line)" }}
+    >
+      {columns.map((c) => {
+        const on = c.id === activeId;
+        const count = repos.filter((r) => r.columnId === c.id).reduce((n, r) => n + r.items.length, 0);
+        return (
+          <button
+            key={c.id}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onSelect(c.id)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              flex: "none",
+              height: 30,
+              padding: "0 12px",
+              borderRadius: 15,
+              border: `1px solid ${on ? "var(--ring)" : "var(--line)"}`,
+              background: on ? "var(--bg)" : "transparent",
+              color: on ? "var(--txt)" : "var(--sub)",
+              fontFamily: "inherit",
+              fontSize: 13,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+            }}
+          >
+            {c.name}
+            <span className="kb-mono" style={{ fontSize: 11, color: "var(--sub2)" }}>{count}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

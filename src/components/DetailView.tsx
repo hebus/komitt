@@ -82,6 +82,8 @@ interface Props {
   onOpen: (item: Item) => void;
   onRefresh: () => void;
   spinTurns: number;
+  /** Shown in a bottom sheet (compact mode): narrower padding and fewer grid columns. */
+  sheet?: boolean;
 }
 
 export function DetailView({
@@ -98,6 +100,7 @@ export function DetailView({
   onOpen,
   onRefresh,
   spinTurns,
+  sheet = false,
 }: Props) {
   const scrollRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -180,11 +183,11 @@ export function DetailView({
         viewTransitionName: "kb-detail",
         // The browser must not "help" by shifting scrollTop when the header changes height.
         overflowAnchor: "none",
-        flex: "999 1 560px",
+        flex: sheet ? "1 1 auto" : "999 1 560px",
         minWidth: 0,
         minHeight: 0,
         overflowY: "auto",
-        padding: "0 36px 56px",
+        padding: sheet ? "0 16px 40px" : "0 36px 56px",
         background: "var(--bg)",
         display: "flex",
         flexDirection: "column",
@@ -208,6 +211,7 @@ export function DetailView({
         onOpen={onOpen}
         onRefresh={onRefresh}
         spinTurns={spinTurns}
+        sheet={sheet}
       />
     </main>
   );
@@ -230,6 +234,7 @@ function DetailBody({
   onOpen,
   onRefresh,
   spinTurns,
+  sheet = false,
 }: Props & {
   scrolled: boolean;
   confirming: boolean;
@@ -244,7 +249,7 @@ function DetailBody({
   const providerName = providerLabel(item.repo.provider);
 
   const hd = {
-    pad: scrolled ? "10px 36px" : "28px 36px 16px",
+    pad: sheet ? (scrolled ? "10px 16px" : "12px 16px 12px") : scrolled ? "10px 36px" : "28px 36px 16px",
     border: scrolled ? "var(--line)" : "transparent",
     titleMt: scrolled ? 4 : 14,
     titleSize: scrolled ? 15 : 22,
@@ -280,7 +285,7 @@ function DetailBody({
           position: "sticky",
           top: 0,
           zIndex: 5,
-          margin: "0 -36px",
+          margin: sheet ? "0 -16px" : "0 -36px",
           padding: hd.pad,
           background: "var(--bg)",
           borderBottom: `1px solid ${hd.border}`,
@@ -439,7 +444,7 @@ function DetailBody({
       </div>
 
       <section aria-label={`Selected ${prTermLong(item).toLowerCase()}`} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "24px 20px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: sheet ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: "24px 20px" }}>
           <div>
             <div className="kb-label" style={{ marginBottom: 6 }}>Status</div>
             <div style={VALUE_ROW}>
@@ -526,7 +531,7 @@ function DetailBody({
           </span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: sheet ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 20 }}>
           <div>
             <div className="kb-label">Pipeline stages</div>
             <ul className="kb-card">
