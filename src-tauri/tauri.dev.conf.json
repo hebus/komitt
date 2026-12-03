@@ -1,0 +1,26 @@
+{
+  "productName": "Komitt Dev",
+  "identifier": "com.komitt.app.dev",
+  "app": {
+    "windows": [
+      {
+        "title": "Komitt Dev",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 1000,
+        "minHeight": 600,
+        "decorations": false,
+        "backgroundColor": "#0a0a0b"
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons-dev/32x32.png",
+      "icons-dev/128x128.png",
+      "icons-dev/128x128@2x.png",
+      "icons-dev/icon.icns",
+      "icons-dev/icon.ico"
+    ]
+  }
+}

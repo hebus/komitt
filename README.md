@@ -82,6 +82,18 @@ npm run tauri dev
 
 Hot-reload is active for the frontend. Rust code rebuilds automatically when modified.
 
+`npm run tauri dev` always runs **Komitt Dev**: `src-tauri/tauri.dev.conf.json` gives it its own identifier
+(`com.komitt.app.dev`), the title "Komitt Dev" and an icon where the comet and the background trade colours
+(`src/assets/logo/komitt-dev-app-icon.svg`, the title bar draws the same mark). It runs next to the installed
+app and can't be mistaken for it.
+
+The dev build and the installed app **share the same settings**: tokens, repositories and their order live in
+`config.json`, and the theme and folded cards in `ui-state.json`, both in the installed app's data folder
+(`com.komitt.app`, see `src-tauri/src/commands/shared.rs`). Run both at once and each only sees the other's
+changes after a restart, so change settings in one of them at a time.
+
+To see the UI in a plain browser with made-up data (screenshots, design work), use `npm run demo`.
+
 ### Build for production
 
 ```bash
