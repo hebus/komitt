@@ -121,6 +121,20 @@ body {
 }
 
 /* Drag grip on a repository card header: only shows when the header is hovered. */
+/* The PR number is a link to the provider's page. */
+.kb-prlink {
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color .12s ease;
+}
+.kb-prlink:hover,
+.kb-prlink:focus-visible {
+  /* !important: the number carries its resting colour inline. */
+  color: var(--prlink-hover, var(--txt)) !important;
+  text-decoration: underline;
+}
+
 .kb-grip {
   flex: none;
   color: var(--sub);

@@ -14,12 +14,12 @@ import {
   kindVars,
   labelDot,
   pipelineState,
-  prKey,
   prTermLong,
   stageKind,
 } from "../lib/pr";
 import type { Item, Kind } from "../lib/pr";
 import { Avatar, PrRow, RefreshIcon } from "./Sidebar";
+import { PrNumberLink } from "./PrNumberLink";
 import { Markdown } from "./Markdown";
 import { KomittLoader } from "./Logo";
 
@@ -297,7 +297,7 @@ function DetailBody({
             >
               <svg {...svgProps} width={18} height={18}><path d="m15 18-6-6 6-6" /></svg>
             </button>
-            <span style={{ color: "var(--txt)" }}>{prKey(item)}</span>
+            <PrNumberLink item={item} focusable hoverColor="var(--verm)" style={{ color: "var(--txt)" }} />
             <span aria-hidden="true">·</span>
             <span>{prTermLong(item)}</span>
             <span aria-hidden="true">·</span>

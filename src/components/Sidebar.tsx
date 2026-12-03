@@ -13,11 +13,11 @@ import {
   kindVars,
   labelDot,
   matchesSearch,
-  prKey,
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
 import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
+import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
 import { GripVertical } from "lucide-react";
 import { ReorderGhost } from "./ReorderGhost";
@@ -1055,9 +1055,7 @@ export function PrRow({
       <PrIcon color={c.fg} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0, ...textStyle }}>
-          <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
-            {prKey(item)}
-          </span>
+          <PrNumberLink item={item} className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }} />
           <span
             style={{
               minWidth: 0,

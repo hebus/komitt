@@ -32,6 +32,9 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
     case "check_pr_merged":
       return false as T;
     case "open_url":
+      // Recorded so a browser test can see which page would have opened.
+      ((window as unknown as { __demoOpened?: unknown[] }).__demoOpened ??= []).push(args.url);
+      return undefined as T;
     case "quit_app":
       return undefined as T;
     default:
