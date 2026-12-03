@@ -8,7 +8,7 @@
     "demo": "vite --mode demo",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "node scripts/tauri.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",

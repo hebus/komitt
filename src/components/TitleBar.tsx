@@ -33,10 +33,14 @@ const wcStyle = {
 /** Custom full-width title bar (the native decorations are off in tauri.conf.json). */
 export function TitleBar() {
   const [maximized, setMaximized] = useState(false);
+  // "Komitt Dev" in the development build (`npm run tauri dev`), as its own config says.
+  const [title, setTitle] = useState("Komitt");
+  const dev = /\bdev$/i.test(title);
 
   useEffect(() => {
     if (!isTauri()) return;
     const win = getCurrentWindow();
+    win.title().then(setTitle).catch(() => {});
     let unlisten: (() => void) | undefined;
     const sync = () => win.isMaximized().then(setMaximized).catch(() => {});
     sync();
@@ -66,7 +70,7 @@ export function TitleBar() {
         data-tauri-drag-region
         style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0, padding: "0 4px 0 14px" }}
       >
-        <Logo size={22} />
+        <Logo size={22} dev={dev} />
         <span
           data-tauri-drag-region
           style={{
@@ -77,7 +81,7 @@ export function TitleBar() {
             color: "var(--txt)",
           }}
         >
-          Komitt
+          {title}
         </span>
         <span data-tauri-drag-region style={{ flex: 1 }} />
       </div>

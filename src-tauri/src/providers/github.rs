@@ -376,11 +376,20 @@ struct CheckRunsResp {
 
 #[derive(Deserialize)]
 struct CheckRun {
+    id: u64,
     name: String,
+    /// The app that reported the check: only GitHub Actions jobs can be re-run.
+    #[serde(default)]
+    app: Option<CheckApp>,
     status: String,
     conclusion: Option<String>,
     started_at: Option<String>,
     completed_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CheckApp {
+    slug: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -439,6 +448,13 @@ fn map_check_run(run: &CheckRun) -> PipelineStage {
         } else {
             None
         },
+        // For a GitHub Actions job the id of its check run is the id of the job.
+        job_id: run
+            .app
+            .as_ref()
+            .and_then(|a| a.slug.as_deref())
+            .filter(|slug| *slug == "github-actions")
+            .map(|_| run.id),
     }
 }
 
@@ -452,6 +468,7 @@ fn map_commit_status(status: &CommitStatus) -> PipelineStage {
         }
         .to_string(),
         duration_secs: None,
+        job_id: None,
     }
 }
 
@@ -642,6 +659,20 @@ mutation MarkReady($id: ID!) {
 }
 "#;
 
+/// Re-runs one GitHub Actions job (and the jobs that depend on it). The run must be finished.
+pub async fn retry_job(
+    client: &reqwest::Client,
+    base_url: &str,
+    token: &str,
+    owner: &str,
+    repo: &str,
+    job_id: u64,
+) -> Result<(), String> {
+    let (_, rest) = api_endpoints(base_url);
+    let url = format!("{rest}/repos/{owner}/{repo}/actions/jobs/{job_id}/rerun");
+    send_checked(rest_req(client, reqwest::Method::POST, &url, token)).await.map(|_| ())
+}
+
 pub async fn run_action(
     client: &reqwest::Client,
     base_url: &str,
@@ -755,12 +786,49 @@ mod tests {
 
     fn run(status: &str, conclusion: Option<&str>) -> CheckRun {
         CheckRun {
+            id: 99,
+            app: Some(CheckApp { slug: Some("github-actions".into()) }),
             name: "build".into(),
             status: status.into(),
             conclusion: conclusion.map(str::to_string),
             started_at: Some("2026-01-01T10:00:00Z".into()),
             completed_at: Some("2026-01-01T10:00:42Z".into()),
         }
+    }
+
+    #[test]
+    fn only_github_actions_checks_can_be_replayed_on_their_own() {
+        // The id of a GitHub Actions check run is the id of the job to re-run.
+        assert_eq!(map_check_run(&run("completed", Some("failure"))).job_id, Some(99));
+
+        // A check reported by another app (or with no app) has no job to re-run.
+        let mut other = run("completed", Some("failure"));
+        other.app = Some(CheckApp { slug: Some("circleci-checks".into()) });
+        assert_eq!(map_check_run(&other).job_id, None);
+        let mut anonymous = run("completed", Some("failure"));
+        anonymous.app = None;
+        assert_eq!(map_check_run(&anonymous).job_id, None);
+
+        // Nor does a commit status.
+        let status = CommitStatus { context: "ci/jenkins".into(), state: "failure".into() };
+        assert_eq!(map_commit_status(&status).job_id, None);
+    }
+
+    #[test]
+    fn check_run_json_with_and_without_app_parses() {
+        let with: CheckRun = serde_json::from_value(serde_json::json!({
+            "id": 5, "name": "lint", "status": "completed", "conclusion": "success",
+            "started_at": null, "completed_at": null,
+            "app": { "slug": "github-actions", "name": "GitHub Actions" }
+        }))
+        .expect("check run with an app must parse");
+        assert_eq!(map_check_run(&with).job_id, Some(5));
+
+        let without: CheckRun = serde_json::from_value(serde_json::json!({
+            "id": 6, "name": "lint", "status": "queued", "conclusion": null
+        }))
+        .expect("check run without an app must parse");
+        assert_eq!(map_check_run(&without).job_id, None);
     }
 
     #[test]
@@ -846,7 +914,7 @@ mod tests {
 
     #[test]
     fn overall_pipeline_rules() {
-        let st = |s: &str| PipelineStage { name: "x".into(), status: s.into(), duration_secs: None };
+        let st = |s: &str| PipelineStage { name: "x".into(), status: s.into(), duration_secs: None, job_id: None };
         assert_eq!(overall_pipeline(&[]), None);
         assert_eq!(overall_pipeline(&[st("passed"), st("skipped")]), Some("passed"));
         assert_eq!(overall_pipeline(&[st("passed"), st("failed"), st("running")]), Some("failed"));

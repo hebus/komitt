@@ -5,19 +5,22 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useConfig } from "./hooks/useConfig";
 import { usePRData } from "./hooks/usePRData";
-import { usePRDetail, usePRAction } from "./hooks/usePRDetail";
+import { usePRDetail, usePRAction, useRetryJob } from "./hooks/usePRDetail";
 import { useViewer, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
+import { useUpdater } from "./hooks/useUpdater";
+import { HighlightProvider } from "./hooks/useHighlights";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import type { RepoState } from "./components/Sidebar";
 import { DetailView } from "./components/DetailView";
 import { Settings } from "./components/Settings";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
-import type { FilterStatus, PrAction, PREvent } from "./types";
+import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
 import { providerCreds, providerLabel } from "./types";
-import { actionToast, makeItem } from "./lib/pr";
+import { actionToast, makeItem, prKey } from "./lib/pr";
 import type { Item } from "./lib/pr";
 import { applyTheme, loadThemeId } from "./lib/themes";
 import { hideSplash } from "./lib/splash";
@@ -51,6 +54,7 @@ export default function App() {
   const queryClient = useQueryClient();
   const { toasts, addToast, dismissToast } = useToast();
   const { addNotification } = useNotifications();
+  const updater = useUpdater();
   const pendingRef = useRef<PREvent[]>([]);
 
   const showFlash = useCallback((text: string, error = false) => {
@@ -150,6 +154,7 @@ export default function App() {
 
   const detail = usePRDetail(selected);
   const action = usePRAction();
+  const retryJob = useRetryJob();
   const { viewer, source } = useViewer(config);
 
   // Dashboard <-> split view is animated; moving between two open items is not a layout change.
@@ -195,6 +200,16 @@ export default function App() {
     );
   }
 
+  function replayJob(item: Item, stage: PipelineStage) {
+    retryJob.mutate(
+      { item, stage },
+      {
+        onSuccess: () => showFlash(`Replaying ${stage.name} on ${prKey(item)}`),
+        onError: (err) => showFlash(typeof err === "string" ? err : String(err), true),
+      },
+    );
+  }
+
   async function copyLink(item: Item) {
     try {
       await navigator.clipboard.writeText(item.pr.url);
@@ -213,6 +228,16 @@ export default function App() {
     return (
       <div className="kb-root flex flex-col h-screen" style={{ background: "var(--bg)" }}>
         <TitleBar />
+      {!updater.dismissed && (
+        <UpdateBanner
+          status={updater.status}
+          version={updater.version}
+          progress={updater.progress}
+          error={updater.error}
+          onInstall={updater.install}
+          onDismiss={updater.dismiss}
+        />
+      )}
       </div>
     );
   }
@@ -268,6 +293,7 @@ export default function App() {
   ) : null;
 
   return (
+    <HighlightProvider highlights={config.highlights} themeId={themeId}>
     <div
       className="kb-root"
       style={{
@@ -315,6 +341,8 @@ export default function App() {
             onSelect={selectItem}
             onAction={runAction}
             actionBusy={action.isPending}
+            onReplayJob={replayJob}
+            replayingJobId={retryJob.isPending ? retryJob.variables?.stage.jobId ?? null : null}
             onCopyLink={copyLink}
             onOpen={openItem}
             onRefresh={refreshAll}
@@ -329,6 +357,7 @@ export default function App() {
           themeId={themeId}
           onThemeChange={setThemeId}
           onSave={saveConfig}
+          updater={updater}
           onClose={() => setShowSettings(false)}
           onTestNotification={() => {
             const event = {
@@ -377,5 +406,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </HighlightProvider>
   );
 }

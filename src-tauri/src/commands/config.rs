@@ -28,6 +28,61 @@ pub struct RepositoryConfig {
     pub provider: Provider,
 }
 
+/// A sidebar highlight: PRs whose title matches `pattern` get `color` as their row background.
+/// Rules are ordered, the first match wins. The front end owns their meaning (plain text or
+/// regex, which colours are valid); the backend only keeps them.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Highlight {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub pattern: String,
+    /// `false`: case-insensitive "contains". `true`: `pattern` is a regular expression.
+    #[serde(default)]
+    pub regex: bool,
+    /// Any CSS colour, typically an rgba() with some transparency.
+    #[serde(default)]
+    pub color: String,
+    /// How strong the colour shows, in percent of what it is as written: 100 leaves it alone,
+    /// less fades it, more makes it brighter.
+    #[serde(default = "default_intensity")]
+    pub intensity: u32,
+    /// Text colour of the row: `true` lets the app pick (theme text, or black / white when the
+    /// theme text would not read on the highlighted background); `false` uses `text_tone`.
+    #[serde(default = "default_text_auto")]
+    pub text_auto: bool,
+    /// Manual text colour as a grey level: 0 is black, 100 is white.
+    #[serde(default = "default_text_tone")]
+    pub text_tone: u32,
+}
+
+fn default_intensity() -> u32 {
+    100
+}
+
+fn default_text_auto() -> bool {
+    true
+}
+
+fn default_text_tone() -> u32 {
+    100
+}
+
+impl Default for Highlight {
+    fn default() -> Self {
+        Highlight {
+            id: String::new(),
+            pattern: String::new(),
+            regex: false,
+            color: String::new(),
+            intensity: default_intensity(),
+            text_auto: default_text_auto(),
+            text_tone: default_text_tone(),
+        }
+    }
+}
+
 // Every field carries a `default` on purpose: `get_config` falls back to
 // `Config::default()` when deserialization fails, so a single missing field
 // would silently wipe the user's token and repositories. Keeping the struct
@@ -50,6 +105,8 @@ pub struct Config {
     pub refresh_interval: u64,
     #[serde(default)]
     pub repositories: Vec<RepositoryConfig>,
+    #[serde(default)]
+    pub highlights: Vec<Highlight>,
 }
 
 impl Default for Config {
@@ -62,6 +119,7 @@ impl Default for Config {
             gitlab_url: default_gitlab_url(),
             refresh_interval: default_refresh_interval(),
             repositories: vec![],
+            highlights: vec![],
         }
     }
 }
@@ -87,9 +145,16 @@ fn read_legacy_config(app: &tauri::AppHandle) -> Option<Config> {
     parse_legacy_store(&contents)
 }
 
+/// The settings file, in the folder every build shares (installed app and `tauri dev`), see `shared`.
+/// An absolute path: the store plugin only prefixes relative ones with the running app's own folder.
+fn config_store(app: &tauri::AppHandle) -> Result<std::sync::Arc<tauri_plugin_store::Store<tauri::Wry>>, String> {
+    let path = super::shared::shared_dir(app)?.join("config.json");
+    app.store(path).map_err(|e| e.to_string())
+}
+
 #[command]
 pub fn get_config(app: tauri::AppHandle) -> Result<Config, String> {
-    let store = app.store("config.json").map_err(|e| e.to_string())?;
+    let store = config_store(&app)?;
 
     let Some(raw) = store.get("config") else {
         // First launch of Komitt: take over the settings of the old "PR Dashboard"
@@ -145,6 +210,38 @@ mod tests {
         assert_eq!(config.gitlab_token, "");
         assert_eq!(config.gitlab_url, "https://gitlab.chapsvision.in");
         assert_eq!(config.github_com_token, "");
+    }
+
+    #[test]
+    fn a_config_saved_before_highlights_has_none() {
+        let config: Config = serde_json::from_value(serde_json::json!({ "githubToken": "ghp_x" }))
+            .expect("config must parse");
+        assert!(config.highlights.is_empty());
+    }
+
+    #[test]
+    fn keeps_highlights_in_order() {
+        let stored = serde_json::json!({
+            "highlights": [
+                { "id": "a", "pattern": "WIP", "regex": false, "color": "rgba(234, 179, 8, 0.16)" },
+                { "id": "b", "pattern": "^fix(\\(.+\\))?:", "regex": true, "color": "rgba(34, 197, 94, 0.16)" },
+                { "id": "c" }
+            ]
+        });
+
+        let config: Config = serde_json::from_value(stored).expect("config must parse");
+
+        assert_eq!(config.highlights.len(), 3);
+        assert_eq!(config.highlights[0].pattern, "WIP");
+        assert!(!config.highlights[0].regex);
+        assert!(config.highlights[1].regex);
+        // A rule missing its fields is kept as is, not dropped: the UI shows it as incomplete.
+        assert_eq!(config.highlights[2], Highlight { id: "c".into(), ..Default::default() });
+        // No intensity stored means "as written", not "invisible".
+        assert_eq!(config.highlights[0].intensity, 100);
+        // Text colour: automatic unless the user took over.
+        assert!(config.highlights[0].text_auto);
+        assert_eq!(config.highlights[0].text_tone, 100);
     }
 
     #[test]
@@ -240,7 +337,7 @@ mod tests {
 
 #[command]
 pub fn save_config(app: tauri::AppHandle, config: Config) -> Result<(), String> {
-    let store = app.store("config.json").map_err(|e| e.to_string())?;
+    let store = config_store(&app)?;
     store.set(
         "config",
         serde_json::to_value(&config).map_err(|e| e.to_string())?,

@@ -17,7 +17,7 @@
 Keep an eye on all your open PRs across multiple repositories without ever leaving your desktop. Komitt polls GitHub (or GitHub Enterprise) **and GitLab** on a configurable interval and gives you:
 
 - Instant visibility on every open PR — draft, pending review, approved, changes requested
-- Native desktop notifications when a new PR is opened or merged
+- In-app notifications when a new PR is opened or merged
 - A toast history panel so you never miss an event, even when the window is hidden
 - Light/dark theme
 
@@ -31,8 +31,9 @@ Keep an eye on all your open PRs across multiple repositories without ever leavi
 | **Multi-repo monitoring** | Track as many repositories as you want, grouped by repo |
 | **Real-time polling** | Configurable interval (default: 60s), powered by TanStack Query |
 | **Review status badges** | APPROVED / CHANGES REQUESTED / PENDING REVIEW at a glance |
-| **Native notifications** | OS-level toast notifications (Windows) via `tauri-plugin-notification` |
-| **In-app toasts** | Slide-in toasts with progress bar — fallback when OS notifications are blocked |
+| **Pipeline jobs** | Replay a single finished job from the PR detail (GitLab job retry, GitHub Actions job re-run) |
+| **Highlights** | Colour the background of the PRs whose title matches a text or a regex (Settings → Highlights), first matching rule wins |
+| **In-app notifications** | Slide-in toasts with a progress bar when a PR is opened or merged |
 | **Notification history** | Bell icon with unread badge, full history panel with mark-as-read |
 | **GitHub Enterprise** | Fully supports GHES — just set your instance URL in settings |
 | **github.com** | Separate token, fixed URL; API served from `api.github.com` |
@@ -82,6 +83,18 @@ npm run tauri dev
 
 Hot-reload is active for the frontend. Rust code rebuilds automatically when modified.
 
+`npm run tauri dev` always runs **Komitt Dev**: `src-tauri/tauri.dev.conf.json` gives it its own identifier
+(`com.komitt.app.dev`), the title "Komitt Dev" and an icon where the comet and the background trade colours
+(`src/assets/logo/komitt-dev-app-icon.svg`, the title bar draws the same mark). It runs next to the installed
+app and can't be mistaken for it.
+
+The dev build and the installed app **share the same settings**: tokens, repositories and their order live in
+`config.json`, and the theme and folded cards in `ui-state.json`, both in the installed app's data folder
+(`com.komitt.app`, see `src-tauri/src/commands/shared.rs`). Run both at once and each only sees the other's
+changes after a restart, so change settings in one of them at a time.
+
+To see the UI in a plain browser with made-up data (screenshots, design work), use `npm run demo`.
+
 ### Build for production
 
 ```bash
@@ -100,7 +113,7 @@ On first launch, open **Settings** (gear icon, top right) and fill in:
 |-------|-------------|
 | **GitHub URL / Token** | Your GitHub instance (default: `https://github.sinequa.com`) + a PAT with `repo` scope |
 | **GitHub.com Token** | A PAT with `repo` scope for github.com (the URL is fixed) |
-| **GitLab URL / Token** | Your GitLab instance (default: `https://gitlab.chapsvision.in`) + a PAT with `read_api` scope |
+| **GitLab URL / Token** | Your GitLab instance (default: `https://gitlab.chapsvision.in`) + a PAT with `api` scope (`read_api` is enough to look, but approving, merging and retrying need `api`) |
 | **Refresh interval** | Polling interval in seconds (default: 60) |
 | **Repositories** | One row per repo: a GitHub / GitHub.com / GitLab switch, then `owner/repo` |
 

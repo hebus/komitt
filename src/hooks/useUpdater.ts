@@ -17,37 +17,62 @@ function isTauri(): boolean {
  * The plugins are imported lazily so `npm run dev` in a plain browser — where
  * there is no Tauri runtime — never touches them.
  */
+export type Updater = ReturnType<typeof useUpdater>;
+
 export function useUpdater() {
   const [status, setStatus] = useState<UpdaterStatus>("idle");
   const [version, setVersion] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  // Only the manual check ("Check for updates" in Settings) reports its outcome.
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<"upToDate" | "failed" | null>(null);
   const updateRef = useRef<Update | null>(null);
   const busyRef = useRef(false);
+  const checkingRef = useRef(false);
 
-  const checkNow = useCallback(async () => {
-    if (!isTauri() || busyRef.current) return;
+  const checkNow = useCallback(async (manual = false) => {
+    if (busyRef.current || checkingRef.current) return;
+    if (!isTauri()) {
+      if (manual) setCheckResult("failed");
+      return;
+    }
+    checkingRef.current = true;
+    if (manual) {
+      setChecking(true);
+      setCheckResult(null);
+    }
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
       const update = await check();
-      if (!update) return;
-      // A newer release than the one already announced re-opens the banner.
-      if (updateRef.current?.version !== update.version) setDismissed(false);
+      if (!update) {
+        if (manual) setCheckResult("upToDate");
+        return;
+      }
+      // A newer release than the one already announced re-opens the banner;
+      // asking for it by hand always does.
+      if (manual || updateRef.current?.version !== update.version) setDismissed(false);
       updateRef.current = update;
       setVersion(update.version);
       setStatus("available");
     } catch (e) {
-      // Offline, no release yet, endpoint down… never worth bothering the user:
-      // the next scheduled check will try again.
+      // Offline, no release yet, endpoint down… never worth bothering the user on a
+      // scheduled check: the next one will try again. Asked by hand, say so.
       console.warn("Update check failed:", e);
+      if (manual) setCheckResult("failed");
+    } finally {
+      checkingRef.current = false;
+      if (manual) setChecking(false);
     }
   }, []);
 
+  const checkManually = useCallback(() => checkNow(true), [checkNow]);
+
   useEffect(() => {
     if (!isTauri()) return;
-    const first = setTimeout(checkNow, FIRST_CHECK_DELAY_MS);
-    const interval = setInterval(checkNow, CHECK_INTERVAL_MS);
+    const first = setTimeout(() => void checkNow(), FIRST_CHECK_DELAY_MS);
+    const interval = setInterval(() => void checkNow(), CHECK_INTERVAL_MS);
     return () => {
       clearTimeout(first);
       clearInterval(interval);
@@ -82,5 +107,5 @@ export function useUpdater() {
 
   const dismiss = useCallback(() => setDismissed(true), []);
 
-  return { status, version, progress, error, dismissed, install, dismiss };
+  return { status, version, progress, error, dismissed, install, dismiss, checking, checkResult, checkManually };
 }

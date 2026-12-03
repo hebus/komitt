@@ -204,6 +204,48 @@ export function actionFor(item: Item): ActionDef {
   return { action: "merge", label: "Merge", enabled: true, confirm: true };
 }
 
+/** A step of the menu next to the main action. */
+export interface MenuAction {
+  action: PrAction;
+  label: string;
+  enabled: boolean;
+  /** Why it is disabled. */
+  reason?: string;
+  /** Needs a second click (merge cannot be undone). */
+  confirm?: boolean;
+}
+
+/** The other steps the PR can take besides its main action, so a PR that needs no approval can be
+ *  merged right away. A draft only has "Mark as ready". */
+export function otherActions(item: Item): MenuAction[] {
+  const { pr, repo } = item;
+  if (pr.isDraft) return [];
+  const main = actionFor(item).action;
+  const pipe = pipelineState(pr);
+  const list: MenuAction[] = [];
+
+  if (!isApproved(pr)) list.push({ action: "approve", label: "Approve", enabled: true });
+
+  const blocked = pr.hasConflicts
+    ? "Has conflicts"
+    : pipe === "running"
+      ? "Pipeline running"
+      : pr.mergeable === false
+        ? "Blocked by the host"
+        : undefined;
+  list.push({ action: "merge", label: "Merge", enabled: !blocked, reason: blocked, confirm: true });
+
+  list.push({
+    action: "rebase",
+    label: repo.provider === "gitlab" ? "Rebase" : "Update branch",
+    enabled: true,
+  });
+
+  if (pipe === "failed") list.push({ action: "retry_pipeline", label: "Retry pipeline", enabled: true });
+
+  return list.filter((a) => a.action !== main);
+}
+
 export function actionToast(action: PrAction, item: Item): string {
   const k = prKey(item);
   switch (action) {

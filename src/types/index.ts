@@ -15,6 +15,22 @@ export function providerLabel(provider: Provider): string {
   }
 }
 
+/** A sidebar highlight: PRs whose title matches get `color` as their row background. */
+export interface Highlight {
+  id: string;
+  pattern: string;
+  /** `false`: case-insensitive "contains". `true`: `pattern` is a regular expression. */
+  regex: boolean;
+  /** Any CSS colour, typically an rgba() with some transparency. */
+  color: string;
+  /** Percent of the colour as written: 100 leaves it alone, less fades it, more brightens it. */
+  intensity: number;
+  /** Text colour of the row: automatic (theme text, black or white for contrast) or `textTone`. */
+  textAuto: boolean;
+  /** Manual text colour as a grey level: 0 is black, 100 is white. */
+  textTone: number;
+}
+
 export interface Config {
   githubToken: string;
   githubUrl: string;
@@ -24,6 +40,8 @@ export interface Config {
   gitlabUrl: string;
   refreshInterval: number;
   repositories: RepositoryConfig[];
+  /** Ordered, the first matching rule wins. */
+  highlights: Highlight[];
 }
 
 export interface RepositoryConfig {
@@ -87,6 +105,8 @@ export interface PipelineStage {
   name: string;
   status: StageStatus;
   durationSecs: number | null;
+  /** Id of the job on the host when it can be replayed on its own; `null` when it can't. */
+  jobId: number | null;
 }
 
 export type ReviewerStateKind = "approved" | "requested" | "changes_requested";

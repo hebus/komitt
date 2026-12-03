@@ -8,7 +8,8 @@ body{margin:0}
 .kb-light{color-scheme:light;--bg:#f4f3ef;--side:#ffffff;--line:#e3e1da;--raised:#efede7;--sel:#ecebe5;--hover:#f6f5f1;--txt:#17171b;--sub:#5b5b64;--sub2:#43434b;--bd:#d6d3ca;--ring:#c4c1b8;--purple:#6a45d6;--verm:#D93A1E;--on-verm:#ffffff;--logo:#0B1B3A;--scroll:#c4c1b8;--draft:#6b6b74;
 --k-pending-bg:#fdf0d2;--k-pending-fg:#7a4d00;--k-failed-bg:#fde4e1;--k-failed-fg:#a3231a;--k-conflict-bg:#ffe8d6;--k-conflict-fg:#9a4a0a;--k-draft-bg:#ececee;--k-draft-fg:#55555d;--k-ok-bg:#dcf5e5;--k-ok-fg:#14693a;--k-running-bg:#dbe8ff;--k-running-fg:#1b4fa3;
 --s-ok:#2f8f5b;--s-pending:#e0a21f;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#b9b6ac}
-.kb-row:hover{background:var(--hover) !important}
+/* background-color only: a highlight is a background-image on the row and must survive the hover. */
+.kb-row:hover{background-color:var(--hover) !important}
 .kb-ib:hover{background:var(--raised);color:var(--txt)}
 .kb-tab:hover{color:var(--txt)}
 .kb-tile:hover{border-color:var(--ring) !important}

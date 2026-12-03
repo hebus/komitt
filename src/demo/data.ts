@@ -8,6 +8,10 @@ export const DEMO_CONFIG: Config = {
   gitlabToken: "demo",
   gitlabUrl: "https://git.example.com",
   refreshInterval: 60,
+  highlights: [
+    { id: "h1", pattern: "^chore", regex: true, color: "rgba(234, 179, 8, 0.16)", intensity: 100, textAuto: true, textTone: 100 },
+    { id: "h2", pattern: "billing", regex: false, color: "rgba(59, 130, 246, 0.18)", intensity: 100, textAuto: true, textTone: 100 },
+  ],
   repositories: [
     { id: "aurora", provider: "gitlab", owner: "acme", name: "aurora", label: "Aurora" },
     { id: "nimbus", provider: "gitlab", owner: "acme", name: "nimbus", label: "Nimbus" },
@@ -57,8 +61,12 @@ const ROWS: Row[] = [
 const user = (login: string) => ({ login, avatarUrl: "" });
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
+/** Repositories that do not require an approval to merge: a passing pipeline is enough. */
+const NO_APPROVAL_NEEDED = new Set(["harbor"]);
+
 function toPr(r: Row): PullRequest {
-  const mergeable = !r.draft && !r.conflicts && r.pipe === "passed" && r.approved;
+  const mergeable =
+    !r.draft && !r.conflicts && r.pipe === "passed" && (r.approved || NO_APPROVAL_NEEDED.has(r.repo));
   return {
     number: r.n,
     title: r.title,
@@ -104,6 +112,8 @@ export function demoDetail(repo: string, number: number): PrDetail {
       name,
       status: status(i),
       durationSecs: status(i) === "passed" || status(i) === "failed" ? secs : null,
+      // The last one stands for a check no host can replay on its own (an external status).
+      jobId: i === STAGES.length - 1 ? null : r.n * 10 + i,
     })),
     reviewers: r.reviewers.map(([login, ok]) => ({ login, avatarUrl: "", state: ok ? "approved" : "requested" })),
     activity: [

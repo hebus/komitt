@@ -120,6 +120,32 @@ pub async fn run_pr_action(
     }
 }
 
+/// Replays one job of a pipeline on its own (GitLab job retry, GitHub Actions job re-run).
+#[command]
+pub async fn retry_pipeline_job(
+    provider: Option<Provider>,
+    owner: String,
+    repo: String,
+    job_id: u64,
+    token: String,
+    base_url: String,
+) -> Result<(), String> {
+    let provider = provider.unwrap_or_default();
+    if token.is_empty() {
+        return Err(format!("{} token not configured", provider.label()));
+    }
+
+    let client = make_client()?;
+    let base = base_url.trim_end_matches('/');
+
+    match provider {
+        Provider::Github | Provider::GithubCom => {
+            github::retry_job(&client, base, &token, &owner, &repo, job_id).await
+        }
+        Provider::Gitlab => gitlab::retry_job(&client, base, &token, &owner, &repo, job_id).await,
+    }
+}
+
 /// The account a token belongs to.
 #[command]
 pub async fn fetch_viewer(

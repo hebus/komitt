@@ -121,6 +121,26 @@ body {
 }
 
 /* Drag grip on a repository card header: only shows when the header is hovered. */
+/* Items of the action menu next to the main button (their resting background is inline). */
+.kb-menuitem:not(:disabled):not([data-sure]):hover,
+.kb-menuitem:not(:disabled):not([data-sure]):focus-visible {
+  background: var(--hover) !important;
+}
+
+/* The PR number is a link to the provider's page. */
+.kb-prlink {
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color .12s ease;
+}
+.kb-prlink:hover,
+.kb-prlink:focus-visible {
+  /* !important: the number carries its resting colour inline. */
+  color: var(--prlink-hover, var(--txt)) !important;
+  text-decoration: underline;
+}
+
 .kb-grip {
   flex: none;
   color: var(--sub);
@@ -263,6 +283,14 @@ body {
 :root[data-vt="tab"]::view-transition-old(root),
 :root[data-vt="tab"]::view-transition-new(root) {
   animation-duration: 0.15s;
+}
+/* The toggle's highlight glides above the toggle, and the labels above the highlight. Without this
+   the highlight's opaque layer paints over the label of the tab it passes (and lands on). */
+::view-transition-group(kb-tab-pill) {
+  z-index: 1;
+}
+::view-transition-group(.kb-tab-label) {
+  z-index: 2;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

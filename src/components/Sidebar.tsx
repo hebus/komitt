@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { FilterStatus, RepositoryConfig } from "../types";
+import type { FilterStatus, Label, RepositoryConfig } from "../types";
 import { prTerm, timeAgo } from "../types";
 import {
   SEGMENT_KINDS,
@@ -11,17 +11,20 @@ import {
   groupByBranch,
   kindOf,
   kindVars,
+  labelDot,
   matchesSearch,
-  prKey,
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
 import { matchesFilter } from "../types";
 import { ProviderIcon } from "./ProviderIcon";
+import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
 import { GripVertical } from "lucide-react";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
 import { useStoredFlags } from "../hooks/useStoredFlags";
+import { useHighlight } from "../hooks/useHighlights";
+import { textVars } from "../lib/highlight";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -421,26 +424,40 @@ export function Sidebar({
                     }}
                   />
                 )}
-                {t.label}
-                {badge && (
-                  <span
-                    style={{
+                {/* The label is a transition layer of its own, stacked above the pill (index.css):
+                    otherwise the pill's layer, which is opaque, paints over the text while it glides. */}
+                <span
+                  style={
+                    {
                       display: "inline-flex",
                       alignItems: "center",
-                      justifyContent: "center",
-                      minWidth: 18,
-                      height: 18,
-                      padding: "0 5px",
-                      borderRadius: 9,
-                      background: badge.bg,
-                      color: badge.fg,
-                      fontSize: 11,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {countFor(allItems, t.id)}
-                  </span>
-                )}
+                      gap: 5,
+                      viewTransitionName: `kb-tab-label-${t.id}`,
+                      viewTransitionClass: "kb-tab-label",
+                    } as CSSProperties
+                  }
+                >
+                  {t.label}
+                  {badge && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minWidth: 18,
+                        height: 18,
+                        padding: "0 5px",
+                        borderRadius: 9,
+                        background: badge.bg,
+                        color: badge.fg,
+                        fontSize: 11,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {countFor(allItems, t.id)}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
@@ -978,6 +995,37 @@ function RepoSection({
   );
 }
 
+/** The PR's labels under the author line: small chips that wrap onto as many lines as needed. */
+function RowLabels({ labels }: { labels: Label[] }) {
+  if (labels.length === 0) return null;
+  const chip = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 5,
+    height: 18,
+    padding: "0 7px",
+    minWidth: 0,
+    maxWidth: "100%",
+    borderRadius: 9,
+    background: "var(--raised)",
+    border: "1px solid var(--line)",
+    color: "var(--sub2)",
+    fontSize: 11,
+    fontWeight: 500,
+    whiteSpace: "nowrap",
+  } as const;
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", gap: 4, minWidth: 0 }}>
+      {labels.map((l) => (
+        <span key={l.name} title={l.name} style={chip}>
+          <span aria-hidden="true" style={{ width: 6, height: 6, flex: "none", borderRadius: "50%", background: labelDot(l.color) }} />
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function PrRow({
   item,
   selected,
@@ -990,6 +1038,10 @@ export function PrRow({
   const { pr } = item;
   const kind = kindOf(pr);
   const c = kindVars(kind);
+  const highlight = useHighlight(pr.title);
+  // A text colour that reads on the tint. Only the title and author lines take it: the label chips,
+  // the status chip and the icon have backgrounds of their own and keep the theme's colours.
+  const textStyle = highlight?.text ? textVars(highlight.text) : undefined;
   return (
     <button
       className="kb-row"
@@ -1002,7 +1054,9 @@ export function PrRow({
         width: "100%",
         minHeight: 56,
         padding: "8px 14px 8px 20px",
-        background: selected ? "var(--sel)" : "transparent",
+        backgroundColor: selected ? "var(--sel)" : "transparent",
+        // The highlight is laid over the row colour, so the selection and the hover still show through.
+        backgroundImage: highlight ? `linear-gradient(${highlight.background}, ${highlight.background})` : undefined,
         boxShadow: selected ? "inset 0 0 0 1px var(--ring)" : "none",
         border: 0,
         borderBottom: "1px solid var(--line)",
@@ -1014,10 +1068,8 @@ export function PrRow({
     >
       <PrIcon color={c.fg} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0 }}>
-          <span className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }}>
-            {prKey(item)}
-          </span>
+        <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0, ...textStyle }}>
+          <PrNumberLink item={item} className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }} />
           <span
             style={{
               minWidth: 0,
@@ -1032,7 +1084,7 @@ export function PrRow({
             {pr.title}
           </span>
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, color: "var(--sub)", ...textStyle }}>
           <Avatar login={pr.author.login} size={16} fontSize={8} />
           {/* Bot names can be very long: the name gives way, the time never wraps. */}
           <span
@@ -1044,6 +1096,7 @@ export function PrRow({
           <span aria-hidden="true" style={{ flex: "none" }}>·</span>
           <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
         </span>
+        <RowLabels labels={pr.labels} />
       </span>
       <span className="kb-chip" style={{ background: c.bg, color: c.fg }}>
         {chipText(pr)}
