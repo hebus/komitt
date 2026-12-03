@@ -23,6 +23,7 @@ import { GripVertical } from "lucide-react";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
 import { useStoredFlags } from "../hooks/useStoredFlags";
+import { useHighlight } from "../hooks/useHighlights";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -1022,6 +1023,7 @@ export function PrRow({
   const { pr } = item;
   const kind = kindOf(pr);
   const c = kindVars(kind);
+  const highlight = useHighlight(pr.title);
   return (
     <button
       className="kb-row"
@@ -1034,7 +1036,9 @@ export function PrRow({
         width: "100%",
         minHeight: 56,
         padding: "8px 14px 8px 20px",
-        background: selected ? "var(--sel)" : "transparent",
+        backgroundColor: selected ? "var(--sel)" : "transparent",
+        // The highlight is laid over the row colour, so the selection and the hover still show through.
+        backgroundImage: highlight ? `linear-gradient(${highlight}, ${highlight})` : undefined,
         boxShadow: selected ? "inset 0 0 0 1px var(--ring)" : "none",
         border: 0,
         borderBottom: "1px solid var(--line)",

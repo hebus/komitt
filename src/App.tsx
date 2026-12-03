@@ -10,6 +10,7 @@ import { useViewer, hostOf } from "./hooks/useViewer";
 import { useToast } from "./hooks/useToast";
 import { useNotifications } from "./hooks/useNotifications";
 import { useUpdater } from "./hooks/useUpdater";
+import { HighlightProvider } from "./hooks/useHighlights";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import type { RepoState } from "./components/Sidebar";
@@ -281,6 +282,7 @@ export default function App() {
   ) : null;
 
   return (
+    <HighlightProvider highlights={config.highlights}>
     <div
       className="kb-root"
       style={{
@@ -391,5 +393,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </HighlightProvider>
   );
 }

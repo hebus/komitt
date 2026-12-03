@@ -28,6 +28,24 @@ pub struct RepositoryConfig {
     pub provider: Provider,
 }
 
+/// A sidebar highlight: PRs whose title matches `pattern` get `color` as their row background.
+/// Rules are ordered, the first match wins. The front end owns their meaning (plain text or
+/// regex, which colours are valid); the backend only keeps them.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Highlight {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub pattern: String,
+    /// `false`: case-insensitive "contains". `true`: `pattern` is a regular expression.
+    #[serde(default)]
+    pub regex: bool,
+    /// Any CSS colour, typically an rgba() with some transparency.
+    #[serde(default)]
+    pub color: String,
+}
+
 // Every field carries a `default` on purpose: `get_config` falls back to
 // `Config::default()` when deserialization fails, so a single missing field
 // would silently wipe the user's token and repositories. Keeping the struct
@@ -50,6 +68,8 @@ pub struct Config {
     pub refresh_interval: u64,
     #[serde(default)]
     pub repositories: Vec<RepositoryConfig>,
+    #[serde(default)]
+    pub highlights: Vec<Highlight>,
 }
 
 impl Default for Config {
@@ -62,6 +82,7 @@ impl Default for Config {
             gitlab_url: default_gitlab_url(),
             refresh_interval: default_refresh_interval(),
             repositories: vec![],
+            highlights: vec![],
         }
     }
 }
@@ -152,6 +173,33 @@ mod tests {
         assert_eq!(config.gitlab_token, "");
         assert_eq!(config.gitlab_url, "https://gitlab.chapsvision.in");
         assert_eq!(config.github_com_token, "");
+    }
+
+    #[test]
+    fn a_config_saved_before_highlights_has_none() {
+        let config: Config = serde_json::from_value(serde_json::json!({ "githubToken": "ghp_x" }))
+            .expect("config must parse");
+        assert!(config.highlights.is_empty());
+    }
+
+    #[test]
+    fn keeps_highlights_in_order() {
+        let stored = serde_json::json!({
+            "highlights": [
+                { "id": "a", "pattern": "WIP", "regex": false, "color": "rgba(234, 179, 8, 0.16)" },
+                { "id": "b", "pattern": "^fix(\\(.+\\))?:", "regex": true, "color": "rgba(34, 197, 94, 0.16)" },
+                { "id": "c" }
+            ]
+        });
+
+        let config: Config = serde_json::from_value(stored).expect("config must parse");
+
+        assert_eq!(config.highlights.len(), 3);
+        assert_eq!(config.highlights[0].pattern, "WIP");
+        assert!(!config.highlights[0].regex);
+        assert!(config.highlights[1].regex);
+        // A rule missing its fields is kept as is, not dropped: the UI shows it as incomplete.
+        assert_eq!(config.highlights[2], Highlight { id: "c".into(), ..Default::default() });
     }
 
     #[test]

@@ -31,6 +31,7 @@ Keep an eye on all your open PRs across multiple repositories without ever leavi
 | **Multi-repo monitoring** | Track as many repositories as you want, grouped by repo |
 | **Real-time polling** | Configurable interval (default: 60s), powered by TanStack Query |
 | **Review status badges** | APPROVED / CHANGES REQUESTED / PENDING REVIEW at a glance |
+| **Highlights** | Colour the background of the PRs whose title matches a text or a regex (Settings → Highlights), first matching rule wins |
 | **In-app notifications** | Slide-in toasts with a progress bar when a PR is opened or merged |
 | **Notification history** | Bell icon with unread badge, full history panel with mark-as-read |
 | **GitHub Enterprise** | Fully supports GHES — just set your instance URL in settings |

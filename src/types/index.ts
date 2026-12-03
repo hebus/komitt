@@ -15,6 +15,16 @@ export function providerLabel(provider: Provider): string {
   }
 }
 
+/** A sidebar highlight: PRs whose title matches get `color` as their row background. */
+export interface Highlight {
+  id: string;
+  pattern: string;
+  /** `false`: case-insensitive "contains". `true`: `pattern` is a regular expression. */
+  regex: boolean;
+  /** Any CSS colour, typically an rgba() with some transparency. */
+  color: string;
+}
+
 export interface Config {
   githubToken: string;
   githubUrl: string;
@@ -24,6 +34,8 @@ export interface Config {
   gitlabUrl: string;
   refreshInterval: number;
   repositories: RepositoryConfig[];
+  /** Ordered, the first matching rule wins. */
+  highlights: Highlight[];
 }
 
 export interface RepositoryConfig {

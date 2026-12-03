@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, RefreshCw, Palette, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, GripVertical, Bell, CheckCircle, RefreshCw, Palette, Highlighter, KeyRound, FolderGit2, SlidersHorizontal, Info } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Config, Provider, RepositoryConfig } from "../types";
 import { generateId, GITHUB_COM_URL, providerLabel } from "../types";
@@ -11,6 +11,7 @@ import { useReorder } from "../hooks/useReorder";
 import { ProviderIcon } from "./ProviderIcon";
 import { ReorderGhost } from "./ReorderGhost";
 import type { Updater } from "../hooks/useUpdater";
+import { HighlightRules } from "./HighlightRules";
 
 const DEFAULT_GITLAB_NAMESPACE = "sinequa/rnd";
 
@@ -253,11 +254,12 @@ function SourceSection({
 const headingCls = "text-xs font-medium uppercase tracking-wide text-[var(--c-text-muted)]";
 const hintCls = "mt-1 text-sm text-[var(--c-text-muted)]";
 
-type Category = "appearance" | "sources" | "repositories" | "general" | "about";
+type Category = "appearance" | "highlights" | "sources" | "repositories" | "general" | "about";
 
 const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "highlights", label: "Highlights", icon: Highlighter },
   { id: "sources", label: "Sources", icon: KeyRound },
   { id: "repositories", label: "Repositories", icon: FolderGit2 },
   { id: "about", label: "About", icon: Info },
@@ -489,6 +491,13 @@ export function Settings({ config, themeId, onThemeChange, onSave, onClose, onTe
             className="min-w-0 flex-1 overflow-y-auto px-6 py-5"
           >
             {category === "appearance" && <AppearanceSection themeId={themeId} onThemeChange={onThemeChange} />}
+
+            {category === "highlights" && (
+              <HighlightRules
+                highlights={local.highlights}
+                onChange={(next) => setLocal((c) => ({ ...c, highlights: next }))}
+              />
+            )}
 
             {category === "sources" && (
               <div className="flex flex-col gap-4">

@@ -12,6 +12,7 @@ const DEFAULT_CONFIG: Config = {
   gitlabUrl: "https://gitlab.chapsvision.in",
   refreshInterval: 60,
   repositories: [],
+  highlights: [],
 };
 
 export function useConfig() {
