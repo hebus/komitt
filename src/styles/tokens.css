@@ -4,10 +4,12 @@ body{margin:0}
 .kb-root{font-family:'Inter',system-ui,sans-serif}
 .kb-dark{color-scheme:dark;--bg:#0a0a0b;--side:#121214;--line:#232326;--raised:#1c1c1f;--sel:#222225;--hover:#18181a;--txt:#f4f4f5;--sub:#a0a0a8;--sub2:#b4b4ba;--bd:#2e2e32;--ring:#3a3a3f;--purple:#a78bfa;--verm:#FF5A3C;--on-verm:#0a0a0b;--logo:#F4F4F5;--scroll:#3a3a3f;--draft:#8b8b94;
 --k-pending-bg:#2e2208;--k-pending-fg:#f5c15a;--k-failed-bg:#3a1414;--k-failed-fg:#ff8a80;--k-conflict-bg:#3a1c0c;--k-conflict-fg:#ffa066;--k-draft-bg:#2a2a2d;--k-draft-fg:#b4b4ba;--k-ok-bg:#0f2e1c;--k-ok-fg:#5ee38d;--k-running-bg:#12264a;--k-running-fg:#7db4ff;
---s-ok:#2f8f5b;--s-pending:#d9a22b;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#3a3a3f}
+--s-ok:#2f8f5b;--s-pending:#d9a22b;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#3a3a3f;
+--av-0-bg:#b8862b;--av-0-fg:#1a1205;--av-1-bg:#4f8a62;--av-1-fg:#06140c;--av-2-bg:#a2557a;--av-2-fg:#1f0613;--av-3-bg:#4c3fb0;--av-3-fg:#e9e6ff;--av-4-bg:#2f7f9a;--av-4-fg:#04161c;--av-5-bg:#3a3a3f;--av-5-fg:#e4e4e7}
 .kb-light{color-scheme:light;--bg:#f4f3ef;--side:#ffffff;--line:#e3e1da;--raised:#efede7;--sel:#ecebe5;--hover:#f6f5f1;--txt:#17171b;--sub:#5b5b64;--sub2:#43434b;--bd:#d6d3ca;--ring:#c4c1b8;--purple:#6a45d6;--verm:#D93A1E;--on-verm:#ffffff;--logo:#0B1B3A;--scroll:#c4c1b8;--draft:#6b6b74;
 --k-pending-bg:#fdf0d2;--k-pending-fg:#7a4d00;--k-failed-bg:#fde4e1;--k-failed-fg:#a3231a;--k-conflict-bg:#ffe8d6;--k-conflict-fg:#9a4a0a;--k-draft-bg:#ececee;--k-draft-fg:#55555d;--k-ok-bg:#dcf5e5;--k-ok-fg:#14693a;--k-running-bg:#dbe8ff;--k-running-fg:#1b4fa3;
---s-ok:#2f8f5b;--s-pending:#e0a21f;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#b9b6ac}
+--s-ok:#2f8f5b;--s-pending:#e0a21f;--s-running:#3b82f6;--s-failed:#e5534b;--s-conflict:#e5883a;--s-draft:#b9b6ac;
+--av-0-bg:#f3dfae;--av-0-fg:#5c3f00;--av-1-bg:#c9ebd5;--av-1-fg:#14502c;--av-2-bg:#f4d3e3;--av-2-fg:#7a1f4c;--av-3-bg:#dad6fb;--av-3-fg:#352a99;--av-4-bg:#cfe7f1;--av-4-fg:#0f4a60;--av-5-bg:#e2e1dc;--av-5-fg:#3a3a42}
 /* background-color only: a highlight is a background-image on the row and must survive the hover. */
 .kb-row:hover{background-color:var(--hover) !important}
 .kb-ib:hover{background:var(--raised);color:var(--txt)}

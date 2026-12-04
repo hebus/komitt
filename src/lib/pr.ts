@@ -321,19 +321,30 @@ export function actionToast(action: PrAction, item: Item): string {
 
 // ── Avatars ─────────────────────────────────────────────────────────────────
 
-const AVATAR_COLORS = [
-  { bg: "#b8862b", fg: "#1a1205" },
-  { bg: "#4f8a62", fg: "#06140c" },
-  { bg: "#a2557a", fg: "#1f0613" },
-  { bg: "#4c3fb0", fg: "#e9e6ff" },
-  { bg: "#2f7f9a", fg: "#04161c" },
-  { bg: "#3a3a3f", fg: "#e4e4e7" },
-];
+/** Number of avatar colours; the palette itself lives in styles/tokens.css (--av-N-bg / --av-N-fg),
+ *  one per theme, so it follows dark/light. */
+const AVATAR_COLOR_COUNT = 6;
+
+/** GitLab group/project access tokens act as users named `group_<id>_bot_<hash>` / `project_<id>_bot_<hash>`. */
+const GITLAB_TOKEN_BOT = /^(group|project)_\d+_bot(?:_[0-9a-f]+)?$/i;
+
+/** Whether the login is a bot (an access token user, a GitHub app `name[bot]`, or `xxx-bot`). */
+export function isBot(login: string): boolean {
+  return GITLAB_TOKEN_BOT.test(login) || /\[bot\]$/i.test(login) || /[-_.]bot$/i.test(login);
+}
+
+/** What to show for a login: the access token bots get a short name instead of their id + hash. */
+export function displayLogin(login: string): string {
+  const m = GITLAB_TOKEN_BOT.exec(login);
+  if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} bot`;
+  return login;
+}
 
 export function avatarFor(login: string): { bg: string; fg: string; ini: string } {
   let hash = 0;
   for (let i = 0; i < login.length; i++) hash = (hash * 31 + login.charCodeAt(i)) >>> 0;
-  const c = AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  const n = hash % AVATAR_COLOR_COUNT;
+  const c = { bg: `var(--av-${n}-bg)`, fg: `var(--av-${n}-fg)` };
   const parts = login.split(/[\s._-]+/).filter(Boolean);
   const ini =
     parts.length > 1
