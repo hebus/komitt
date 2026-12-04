@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.3](https://github.com/hebus/komitt/compare/v0.2.2...v0.2.3) (2026-12-04)
+
+
+### Features
+
+* **ui:** header with the layout controls, skeletons, light avatars, bot avatars ([1b70a7b](https://github.com/hebus/komitt/commit/1b70a7bb01eba8a502b732a4828255bbc67215e2))
+* **ui:** header with the layout controls, skeletons, light avatars, bot avatars ([4e6d826](https://github.com/hebus/komitt/commit/4e6d826f160b5cb365135365593f9bdad4c93155))
+
+
+### Bug Fixes
+
+* **window:** the minimum width is 460px, the tab row needs it in compact layout ([a9516bb](https://github.com/hebus/komitt/commit/a9516bb7eb2c8ea2ff082832ce1637cc7bccc436))
+
 ## [0.2.2](https://github.com/hebus/komitt/compare/v0.2.1...v0.2.2) (2026-12-03)
 
 
