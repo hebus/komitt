@@ -7,7 +7,7 @@ import { providerLabel, timeAgo } from "../types";
 import {
   STAGE_LABEL,
   actionFor,
-  avatarFor,
+  displayLogin,
   formatDuration,
   isApproved,
   kindVars,
@@ -22,7 +22,6 @@ import { Avatar, PrRow, RefreshIcon } from "./Sidebar";
 import { PrNumberLink } from "./PrNumberLink";
 import { ACTION_ICON, ActionMenu } from "./ActionMenu";
 import { Markdown } from "./Markdown";
-import { KomittLoader } from "./Logo";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -244,7 +243,6 @@ function DetailBody({
   const pipe = pipelineState(pr);
   const act = actionFor(item);
   const approved = isApproved(pr);
-  const author = avatarFor(pr.author.login);
   const data = detail.data;
   const providerName = providerLabel(item.repo.provider);
 
@@ -470,26 +468,9 @@ function DetailBody({
           <div style={{ minWidth: 0 }}>
             <div className="kb-label" style={{ marginBottom: 6 }}>Author</div>
             <div style={{ ...VALUE_ROW, gap: 8, flexWrap: "nowrap", minWidth: 0, fontSize: 14, fontWeight: 500 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: 22,
-                  height: 22,
-                  borderRadius: "50%",
-                  background: author.bg,
-                  color: author.fg,
-                  fontSize: 10,
-                  fontWeight: 700,
-                  flex: "none",
-                }}
-              >
-                {author.ini}
-              </span>
+              <Avatar login={pr.author.login} size={22} fontSize={10} />
               <span title={pr.author.login} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {pr.author.login}
+                {displayLogin(pr.author.login)}
               </span>
             </div>
           </div>
@@ -590,7 +571,7 @@ function DetailBody({
                     <li key={r.login}>
                       <Avatar login={r.login} size={22} fontSize={10} />
                       <span style={{ flex: 1, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {r.login}
+                        {displayLogin(r.login)}
                       </span>
                       <span className="kb-chip" style={{ background: `var(--k-${k}-bg)`, color: `var(--k-${k}-fg)` }}>
                         {ok ? "Approved" : bad ? "Changes requested" : "Requested"}
@@ -611,7 +592,7 @@ function DetailBody({
             <Markdown>{data.description.trim()}</Markdown>
           ) : (
             <div className="kb-desc" style={{ color: "var(--sub)" }}>
-              {emptyText(detail, "No description.")}
+              {emptyText(detail, "No description.", 4)}
             </div>
           )}
         </div>
@@ -628,7 +609,7 @@ function DetailBody({
                 </li>
               ))
             ) : (
-              <li style={{ color: "var(--sub)" }}>{emptyText(detail, "No activity yet")}</li>
+              <li style={{ color: "var(--sub)" }}>{emptyText(detail, "No activity yet", 3)}</li>
             )}
           </ul>
         </div>
@@ -654,13 +635,17 @@ function DetailBody({
   );
 }
 
-/** Placeholder of a section whose data has not arrived yet: the loader while it is being
+const SKELETON_WIDTHS = ["92%", "78%", "64%", "85%"];
+
+/** Placeholder of a section whose data has not arrived yet: skeleton lines while it is being
  *  fetched, a short sentence once we know there is nothing (or that it failed). */
-function emptyText(detail: UseQueryResult<PrDetail>, empty: string): React.ReactNode {
+function emptyText(detail: UseQueryResult<PrDetail>, empty: string, lines = 2): React.ReactNode {
   if (detail.isLoading) {
     return (
-      <span style={{ display: "inline-flex", margin: "8px 0" }} role="status" aria-label="Loading">
-        <KomittLoader size={32} />
+      <span style={{ display: "flex", flexDirection: "column", gap: 8, padding: "4px 0" }} role="status" aria-label="Loading">
+        {Array.from({ length: lines }, (_, i) => (
+          <span key={i} className="kb-skeleton" style={{ width: SKELETON_WIDTHS[i % SKELETON_WIDTHS.length] }} />
+        ))}
       </span>
     );
   }

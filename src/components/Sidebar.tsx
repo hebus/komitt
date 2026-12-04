@@ -9,7 +9,9 @@ import {
   avatarFor,
   chipText,
   countFor,
+  displayLogin,
   groupByBranch,
+  isBot,
   kindOf,
   kindVars,
   labelDot,
@@ -20,7 +22,7 @@ import type { Item } from "../lib/pr";
 import { ProviderIcon } from "./ProviderIcon";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
 import type { LayoutMode } from "../lib/layout";
 import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
@@ -255,6 +257,9 @@ interface Props {
   onRemoveColumn?: (id: string) => void;
 }
 
+/** Height of the bar at the top holding the user badge and the settings button. */
+const ACCOUNT_BAR_H = 66;
+
 export function Sidebar({
   repos,
   allItems,
@@ -423,29 +428,84 @@ export function Sidebar({
         borderRight: wide || compact ? "0" : "1px solid var(--line)",
       }}
     >
-      {/* Wide list: the refresh button sits in the window's top right corner. */}
-      {wide && (
-        <RefreshButton
-          onClick={onRefresh}
-          disabled={!canRefresh}
-          refreshing={refreshing}
-          spinTurns={spinTurns}
-          style={{ position: "absolute", top: 23, right: 20, zIndex: 2, width: 40, height: 40, border: "1px solid var(--line)", borderRadius: 10 }}
-        />
-      )}
-      {wide && onLayoutChange && (
-        <LayoutToggle
-          layout="board"
-          onChange={onLayoutChange}
-          style={{ position: "absolute", top: 23, right: 68, zIndex: 2, viewTransitionName: "kb-layout" }}
-        />
-      )}
+      {/* Account bar: the user badge and the settings button, at the top. */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          flex: "none",
+          height: ACCOUNT_BAR_H,
+          viewTransitionName: "kb-account",
+          padding: "0 8px 0 14px",
+          borderBottom: "1px solid var(--line)",
+          background: "var(--side)",
+        }}
+      >
+        {user ? (
+          <>
+            <Avatar login={user.avatarLogin} size={30} fontSize={12} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  color: "var(--txt)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {user.name}
+              </div>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--sub)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {user.host}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
+            {lastUpdated ? `Updated ${timeAgo(lastUpdated)}` : "Not connected"}
+          </div>
+        )}
+        {/* Wide and compact lists: the layout toggle and the refresh button live in the header, left of Settings. */}
+        {wide && onLayoutChange && <LayoutToggle layout="board" onChange={onLayoutChange} style={{ viewTransitionName: "kb-layout" }} />}
+        {compact && onLayoutChange && <LayoutToggle layout="compact" onChange={onLayoutChange} inline style={{ width: 40, height: 40 }} />}
+        {(wide || compact) && (
+          <RefreshButton
+            onClick={onRefresh}
+            disabled={!canRefresh}
+            refreshing={refreshing}
+            spinTurns={spinTurns}
+            style={{ width: 40, height: 40, border: "1px solid var(--line)", borderRadius: 10 }}
+          />
+        )}
+        <button
+          className="kb-ib kb-iconbtn"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+          style={{ width: 40, height: 40, borderRadius: 8 }}
+        >
+          <svg {...svgProps} width={18} height={18}>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
+      </div>
 
       {/* Search + categories. Wide: stacked and centred, both as wide as the toggle. */}
       <div
         style={
           wide
-            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 300px)", flex: "none" }
+            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 80px)", flex: "none" }
             : { display: "contents" }
         }
       >
@@ -522,8 +582,7 @@ export function Sidebar({
             Ctrl K
           </span>
         )}
-        {compact && onLayoutChange && <LayoutToggle layout="compact" onChange={onLayoutChange} inline />}
-        {!wide && (
+        {!wide && !compact && (
           <RefreshButton
             onClick={onRefresh}
             disabled={!canRefresh}
@@ -698,66 +757,6 @@ export function Sidebar({
 
       <ReorderGhost drag={reorder.ghost} />
 
-      {/* Footer */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          flex: "none",
-          height: 66,
-          viewTransitionName: "kb-footer",
-          padding: "0 8px 0 14px",
-          borderTop: "1px solid var(--line)",
-          background: "var(--side)",
-        }}
-      >
-        {user ? (
-          <>
-            <Avatar login={user.avatarLogin} size={30} fontSize={12} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: "var(--txt)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {user.name}
-              </div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--sub)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {user.host}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--sub)" }}>
-            {lastUpdated ? `Updated ${timeAgo(lastUpdated)}` : "Not connected"}
-          </div>
-        )}
-        <button
-          className="kb-ib kb-iconbtn"
-          aria-label="Settings"
-          onClick={onOpenSettings}
-          style={{ width: 40, height: 40, borderRadius: 8 }}
-        >
-          <svg {...svgProps} width={18} height={18}>
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-          </svg>
-        </button>
-      </div>
     </aside>
   );
 }
@@ -782,7 +781,7 @@ export function Avatar({ login, size = 16, fontSize }: { login: string; size?: n
         flex: "none",
       }}
     >
-      {a.ini}
+      {isBot(login) ? <Bot size={Math.round(size * 0.6)} aria-hidden="true" /> : a.ini}
     </span>
   );
 }
@@ -1581,7 +1580,7 @@ export function PrRow({
             title={pr.author.login}
             style={{ flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
-            {pr.author.login}
+            {displayLogin(pr.author.login)}
           </span>
           <span aria-hidden="true" style={{ flex: "none" }}>·</span>
           <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
