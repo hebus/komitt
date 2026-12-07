@@ -9,6 +9,12 @@ export interface SelectedPR {
   repo: string;
 }
 
+/** " · to review: a, b" — the people to nudge, empty when nobody is requested. */
+function reviewersSuffix(pr: PullRequest): string {
+  const names = pr.requestedReviewers.map((r) => r.login);
+  return names.length ? ` · to review: ${names.join(", ")}` : "";
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -22,7 +28,7 @@ function escapeHtml(text: string): string {
 export function formatClipboardHtml(items: SelectedPR[]): string {
   const lis = items.map(({ pr, provider, repo }) => {
     const label = escapeHtml(`${prPrefix(provider)}${pr.number} ${pr.title}`);
-    return `<li><a href="${escapeHtml(pr.url)}">${label}</a> — ${escapeHtml(repo)} (${escapeHtml(pr.author.login)})</li>`;
+    return `<li><a href="${escapeHtml(pr.url)}">${label}</a> — ${escapeHtml(repo)} (${escapeHtml(pr.author.login)})${escapeHtml(reviewersSuffix(pr))}</li>`;
   });
   return `<ul>${lis.join("")}</ul>`;
 }
