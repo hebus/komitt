@@ -83,6 +83,11 @@ export function repoWebUrl(baseUrl: string, repo: RepositoryConfig): string {
     : `${baseUrl}/${repo.owner}/${repo.name}/pulls`;
 }
 
+/** Home page of the repository on its provider's website. */
+export function repoHomeUrl(baseUrl: string, repo: RepositoryConfig): string {
+  return `${baseUrl}/${repo.owner}/${repo.name}`;
+}
+
 /** "PR" on GitHub, "MR" on GitLab — used in badges, toasts and empty states. */
 export function prTerm(provider: Provider): "PR" | "MR" {
   return provider === "gitlab" ? "MR" : "PR";
