@@ -20,6 +20,7 @@ import {
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
 import { ProviderIcon } from "./ProviderIcon";
+import { BranchCopy } from "./BranchCopy";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
 import { Bot, ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
@@ -1584,6 +1585,9 @@ export function PrRow({
           </span>
           <span aria-hidden="true" style={{ flex: "none" }}>·</span>
           <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
+        </span>
+        <span style={{ display: "flex", minWidth: 0 }}>
+          <BranchCopy branch={pr.headRefName} />
         </span>
         <RowLabels labels={pr.labels} />
       </span>
