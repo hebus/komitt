@@ -141,6 +141,13 @@ body {
   text-decoration: underline;
 }
 
+/* The copy icon of a branch name only shows on hover, or once copied. */
+.kb-branchcopy-icon { opacity: 0; transition: opacity .12s ease; }
+.kb-branchcopy:hover,
+.kb-branchcopy:focus-visible { color: var(--txt) !important; }
+.kb-branchcopy:hover .kb-branchcopy-icon,
+.kb-branchcopy:focus-visible .kb-branchcopy-icon { opacity: 1; }
+
 .kb-grip {
   flex: none;
   color: var(--sub);
