@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { Check, Copy, GitBranch } from "lucide-react";
 
 /** The source branch of a PR / MR: a click copies its name to the clipboard.
  *
  *  A `span` with `role="button"` rather than a `<button>`: in the sidebar it sits inside the row's
  *  button, where a real button can't nest. */
-export function BranchCopy({ branch }: { branch: string }) {
+export function BranchCopy({
+  branch,
+  showIcon = true,
+  style,
+}: {
+  branch: string;
+  /** The branch glyph before the name; off where the surroundings already draw one. */
+  showIcon?: boolean;
+  style?: CSSProperties;
+}) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
@@ -55,9 +64,10 @@ export function BranchCopy({ branch }: { branch: string }) {
         fontSize: 11,
         color: copied ? "var(--ok, var(--sub))" : "var(--sub)",
         cursor: "pointer",
+        ...style,
       }}
     >
-      <GitBranch size={12} aria-hidden="true" style={{ flex: "none" }} />
+      {showIcon && <GitBranch size={12} aria-hidden="true" style={{ flex: "none" }} />}
       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{branch}</span>
       <Icon size={12} aria-hidden="true" className="kb-branchcopy-icon" style={{ flex: "none", opacity: copied ? 1 : undefined }} />
     </span>

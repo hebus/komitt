@@ -19,6 +19,7 @@ import {
 } from "../lib/pr";
 import type { Item, Kind } from "../lib/pr";
 import { Avatar, PrRow, RefreshIcon } from "./Sidebar";
+import { BranchCopy } from "./BranchCopy";
 import { PrNumberLink } from "./PrNumberLink";
 import { ACTION_ICON, ActionMenu } from "./ActionMenu";
 import { Markdown } from "./Markdown";
@@ -499,9 +500,7 @@ function DetailBody({
             <circle cx="6" cy="18" r="3" />
             <path d="M18 9a9 9 0 0 1-9 9" />
           </svg>
-          <span className="kb-mono" style={{ fontSize: 12, color: "var(--txt)", wordBreak: "break-all" }}>
-            {pr.headRefName}
-          </span>
+          <BranchCopy branch={pr.headRefName} showIcon={false} style={{ fontSize: 12, color: "var(--txt)" }} />
           <svg width={120} height={20} viewBox="0 0 120 20" aria-hidden="true" style={{ flex: "none" }}>
             <path d="M2 10 H100" stroke="var(--ring)" strokeWidth={2} strokeLinecap="round" />
             <path d="M40 10 H100" stroke="var(--verm)" strokeWidth={2} strokeLinecap="round" opacity={0.55} />
