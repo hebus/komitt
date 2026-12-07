@@ -19,7 +19,7 @@ import { Settings } from "./components/Settings";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { ToastContainer } from "./components/ToastContainer";
 import type { FilterStatus, PipelineStage, PrAction, PREvent } from "./types";
-import { providerCreds, providerLabel } from "./types";
+import { providerCreds, providerLabel, repoHomeUrl } from "./types";
 import { actionToast, itemKey, makeItem, prKey } from "./lib/pr";
 import { columnOf, withRoot } from "./lib/reorder";
 import type { Item } from "./lib/pr";
@@ -156,6 +156,7 @@ export default function App() {
       lastUpdated: q?.data?.lastUpdated ?? null,
       loading: q?.isFetching ?? false,
       columnId: columnOf(repo, columns),
+      webUrl: repoHomeUrl(providerCreds(config, repo).baseUrl, repo),
     };
   });
   const allItems: Item[] = repoStates.flatMap((r) => r.items);

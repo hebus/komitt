@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { CSSProperties, ReactNode } from "react";
 import type { ColumnConfig, FilterStatus, Label, RepositoryConfig } from "../types";
-import { prTerm, timeAgo } from "../types";
+import { prTerm, providerLabel, timeAgo } from "../types";
 import {
   SEGMENT_KINDS,
   TABS,
@@ -23,7 +23,7 @@ import { ProviderIcon } from "./ProviderIcon";
 import { BranchCopy } from "./BranchCopy";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { Bot, ChevronLeft, ChevronRight, Coffee, Columns3, GripVertical, Plus, Smartphone, X } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, Coffee, Columns3, ExternalLink, GripVertical, Plus, Smartphone, X } from "lucide-react";
 import type { LayoutMode } from "../lib/layout";
 import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
@@ -217,6 +217,8 @@ export interface RepoState {
   loading: boolean;
   /** Dashboard column the repository sits in (always an existing one). */
   columnId: string;
+  /** The repository's home page on its provider's website. */
+  webUrl: string;
 }
 
 interface Props {
@@ -1283,6 +1285,28 @@ function RepoSection({
           />
           <span style={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {label}
+          </span>
+          {/* A span, not a button: it sits inside the header's button, where a button can't nest. */}
+          <span
+            role="link"
+            tabIndex={0}
+            className="kb-prlink"
+            title={`Open ${label} in ${providerLabel(repo.provider)}`}
+            aria-label={`Open ${label} in the browser`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              void invoke("open_url", { url: state.webUrl }).catch(() => {});
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              void invoke("open_url", { url: state.webUrl }).catch(() => {});
+            }}
+            style={{ display: "inline-flex", flex: "none", padding: 4, borderRadius: 6, color: "var(--sub)", cursor: "pointer" }}
+          >
+            <ExternalLink size={14} aria-hidden="true" />
           </span>
           {error ? (
             <span style={{ fontSize: 12, color: "var(--k-failed-fg)", fontWeight: 600, flex: "none" }}>Error</span>
