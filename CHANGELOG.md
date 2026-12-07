@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.4](https://github.com/hebus/komitt/compare/v0.2.3...v0.2.4) (2026-12-07)
+
+
+### Features
+
+* **ui:** copy the source branch from the detail view too ([259c470](https://github.com/hebus/komitt/commit/259c47054be837e3f63faaa30e915b6845867535))
+* **ui:** show the source branch on PR cards with a copy to clipboard ([705d355](https://github.com/hebus/komitt/commit/705d355e0eb3e0bdee033bb604cf21dcd998abd8))
+* **ui:** show the source branch on PR cards with a copy to clipboard ([1c505b2](https://github.com/hebus/komitt/commit/1c505b2c26a44eb84899a1b2842cf67f423d232c))
+
 ## [0.2.3](https://github.com/hebus/komitt/compare/v0.2.2...v0.2.3) (2026-12-04)
 
 
