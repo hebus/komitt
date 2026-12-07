@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/hebus/komitt/compare/v0.2.4...v0.2.5) (2026-12-07)
+
+
+### Features
+
+* **ui:** add a button to open the repository in the browser ([91253e1](https://github.com/hebus/komitt/commit/91253e1842328d0ad9ca55c44082912e080ba1ab))
+
 ## [0.2.4](https://github.com/hebus/komitt/compare/v0.2.3...v0.2.4) (2026-12-07)
 
 
