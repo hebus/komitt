@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/hebus/komitt/compare/v0.2.5...v0.2.6) (2026-12-07)
+
+
+### Features
+
+* **ui:** wrap long PR titles and copy selected PRs for Slack ([796c78f](https://github.com/hebus/komitt/commit/796c78f4c0645dc83a362a1cd90d746ef0b986c2))
+
 ## [0.2.5](https://github.com/hebus/komitt/compare/v0.2.4...v0.2.5) (2026-12-07)
 
 
