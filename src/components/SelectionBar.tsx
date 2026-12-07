@@ -40,14 +40,17 @@ export function SelectionBar({ items, onClear }: Props) {
   }
 
   return (
-    <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 border-t border-[var(--c-border)] bg-[var(--c-bg-subtle)]">
-      <span className="text-sm text-[var(--c-text)]">
+    <div
+      className="flex items-center justify-between gap-3 px-3.5 py-1.5"
+      style={{ background: "var(--raised)", borderTop: "1px solid var(--line)", color: "var(--txt)" }}
+    >
+      <span className="text-sm">
         <span className="font-semibold">{items.length}</span> selected
       </span>
       <div className="flex items-center gap-2">
         {feedback && (
           <span
-            className={`text-xs ${feedback.kind === "ok" ? "text-[var(--c-green)]" : "text-[var(--c-red)]"}`}
+            className={`text-xs ${feedback.kind === "ok" ? "text-[var(--k-ok-fg)]" : "text-[var(--k-failed-fg)]"}`}
           >
             {feedback.kind === "ok" && <Check size={12} className="inline mr-1" />}
             {feedback.text}
@@ -56,7 +59,7 @@ export function SelectionBar({ items, onClear }: Props) {
         <button
           type="button"
           onClick={copy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors bg-[var(--c-bg-inset)] hover:bg-[var(--c-border)] text-[var(--c-text)]"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors bg-[var(--sel)] hover:bg-[var(--line)] text-[var(--txt)]"
         >
           <Copy size={12} />
           Copy for Slack
@@ -65,7 +68,7 @@ export function SelectionBar({ items, onClear }: Props) {
           type="button"
           onClick={onClear}
           title="Clear selection"
-          className="p-1.5 text-[var(--c-text-muted)] hover:text-[var(--c-text)] transition-colors"
+          className="p-1.5 text-[var(--sub)] hover:text-[var(--txt)] transition-colors"
         >
           <X size={14} />
         </button>

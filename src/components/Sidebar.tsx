@@ -17,18 +17,21 @@ import {
   labelDot,
   matchesFilter,
   matchesSearch,
+  prKey,
 } from "../lib/pr";
 import type { Item } from "../lib/pr";
 import { ProviderIcon } from "./ProviderIcon";
 import { BranchCopy } from "./BranchCopy";
 import { PrNumberLink } from "./PrNumberLink";
 import { KomittLoader } from "./Logo";
-import { Bot, ChevronLeft, ChevronRight, Coffee, Columns3, ExternalLink, GripVertical, Plus, Smartphone, X } from "lucide-react";
+import { Bot, Check, ChevronLeft, ChevronRight, Coffee, Columns3, ExternalLink, GripVertical, Plus, Smartphone, X } from "lucide-react";
 import type { LayoutMode } from "../lib/layout";
 import { columnTarget } from "../lib/reorder";
 import { ReorderGhost } from "./ReorderGhost";
 import { useReorder } from "../hooks/useReorder";
 import { useStoredFlags } from "../hooks/useStoredFlags";
+import { SelectionBar } from "./SelectionBar";
+import { useSelection } from "../hooks/useSelection";
 import { useHighlight } from "../hooks/useHighlights";
 import { textVars } from "../lib/highlight";
 
@@ -1210,6 +1213,14 @@ function RepoSection({
   })).filter((s) => s.n > 0);
   const branches = groupByBranch(shown);
   const term = prTerm(repo.provider);
+  const { selected: picked, toggle: togglePick, clear: clearPicks, prune } = useSelection();
+  // Drop picks whose PR left the list (merged, closed).
+  useEffect(() => {
+    prune(new Set(items.map((i) => i.pr.url)));
+  }, [items, prune]);
+  const pickedItems = items
+    .filter((i) => picked.has(i.pr.url))
+    .map((i) => ({ pr: i.pr, provider: repo.provider, repo: label }));
 
   return (
     <div
@@ -1341,6 +1352,7 @@ function RepoSection({
             ))
           )}
         </div>
+        {pickedItems.length > 0 && !collapsed && <SelectionBar items={pickedItems} onClear={clearPicks} />}
       </div>
 
       <div
@@ -1488,7 +1500,16 @@ function RepoSection({
                     }}
                   >
                     {b.items.map((item) => (
-                      <PrRow key={item.key} item={item} selected={item.key === selectedKey} onSelect={onSelect} />
+                      <PrRow
+                        key={item.key}
+                        item={item}
+                        selected={item.key === selectedKey}
+                        onSelect={onSelect}
+                        checked={picked.has(item.pr.url)}
+                        onToggleCheck={() =>
+                          togglePick({ pr: item.pr, provider: repo.provider, repo: label })
+                        }
+                      />
                     ))}
                   </div>
                 </div>
@@ -1536,10 +1557,15 @@ export function PrRow({
   item,
   selected,
   onSelect,
+  checked,
+  onToggleCheck,
 }: {
   item: Item;
   selected: boolean;
   onSelect: (key: string) => void;
+  /** Multi-selection (to copy links for Slack). Omit `onToggleCheck` to hide the checkbox. */
+  checked?: boolean;
+  onToggleCheck?: () => void;
 }) {
   const { pr } = item;
   const kind = kindOf(pr);
@@ -1580,16 +1606,46 @@ export function PrRow({
         cursor: "pointer",
       }}
     >
-      <PrIcon color={c.fg} />
+      {onToggleCheck ? (
+        // The checkbox takes the icon's place on hover (or once ticked): no extra column.
+        <span className="kb-slot" data-checked={!!checked}>
+          <span className="kb-slot-icon">
+            <PrIcon color={c.fg} />
+          </span>
+          {/* A span, not an input: it sits inside the row's button. */}
+          <span
+            role="checkbox"
+            aria-checked={!!checked}
+            aria-label={`Select ${prKey(item)} ${pr.title}`}
+            tabIndex={-1}
+            className="kb-check"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCheck();
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleCheck();
+            }}
+          >
+            {checked && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+          </span>
+        </span>
+      ) : (
+        <PrIcon color={c.fg} />
+      )}
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <span style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0, ...textStyle }}>
           <PrNumberLink item={item} className="kb-mono" style={{ fontSize: 12, color: "var(--sub)", flex: "none" }} />
           <span
             style={{
               minWidth: 0,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
+              // Long titles wrap onto several lines instead of being cut.
+              whiteSpace: "normal",
+              overflowWrap: "anywhere",
+              lineHeight: 1.35,
               fontSize: 14,
               fontWeight: 500,
               color: pr.isDraft ? "var(--draft)" : "var(--txt)",
