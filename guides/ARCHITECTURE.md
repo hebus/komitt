@@ -336,7 +336,7 @@ Quand un repo a des PR ouvertes sur plusieurs branches cibles (`baseRefName`) di
 - **Nettoyage** : un `useEffect` d'`App` appelle `prune()` pour retirer les PR/MR qui ont disparu des données (mergées, fermées). Il est ignoré tant qu'une query n'a pas de données, pour ne pas vider la sélection pendant un refetch.
 - **`SelectionBar`** : affichée sous la liste dès qu'il y a une sélection (compteur, *Copy for Slack*, effacer la sélection).
   - *Copy for Slack* : `navigator.clipboard.write` avec un `ClipboardItem` `text/html` (`formatClipboardHtml` : `<ul><li><a href>…`) + `text/plain` (`formatClipboardText`). Collé dans Slack, les liens sont cliquables. Repli sur `writeText` du texte brut si l'écriture riche échoue. Le retour (« Copied » / erreur) est un texte temporaire de 3 s dans la barre, sans passer par `useToast` (réservé aux `PREvent`).
-- **Format** : une ligne par PR/MR, `!123 titre — repo (auteur)` (`#123` sur GitHub) ; `&`, `<`, `>` et `"` sont échappés dans le HTML. La syntaxe mrkdwn `<url|texte>` n'est pas utilisée : la zone de saisie de Slack ne l'interprète pas.
+- **Format** : une ligne par PR/MR, uniquement le lien (`• url`) ; `&`, `<`, `>` et `"` sont échappés dans le HTML. La syntaxe mrkdwn `<url|texte>` n'est pas utilisée : la zone de saisie de Slack ne l'interprète pas.
 - **Pas d'envoi direct** : il n'y a pas d'intégration à l'API Slack (webhook ou token), le message est collé à la main. « Envoyer vers » de Windows ne gère que des fichiers, et Slack Desktop n'est pas une cible du Share UI WinRT.
 
 Le nom de branche est rendu comme un `<button>` :
