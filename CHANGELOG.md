@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.7](https://github.com/hebus/komitt/compare/v0.2.6...v0.2.7) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ui:** copy only PR/MR links for Slack ([08830ce](https://github.com/hebus/komitt/commit/08830cede55a7c3c64e179e5c23b926b73dacb99))
+
 ## [0.2.6](https://github.com/hebus/komitt/compare/v0.2.5...v0.2.6) (2026-12-07)
 
 
