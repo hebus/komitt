@@ -89,9 +89,15 @@ export interface HighlightStyle {
   text: string | null;
 }
 
+/** What a rule can match against: a PR's title and the names of its labels. */
+export interface HighlightSubject {
+  title: string;
+  labels?: { name: string }[];
+}
+
 export interface CompiledHighlight {
   style: HighlightStyle;
-  matches: (title: string) => boolean;
+  matches: (subject: HighlightSubject) => boolean;
 }
 
 /** The surface a row sits on and the text colour on it, in the given theme. */
@@ -179,19 +185,29 @@ export function compileHighlights(rules: Highlight[], theme: ThemeColors): Compi
     if (rule.pattern.trim() === "" || highlightError(rule)) continue;
     const style = resolveHighlight(rule, theme);
     if (!style) continue;
+    let test: (text: string) => boolean;
     if (rule.regex) {
       const re = toRegExp(rule.pattern);
-      if (re) compiled.push({ style, matches: (title) => re.test(title) });
+      if (!re) continue;
+      test = (text) => re.test(text);
     } else {
       const needle = rule.pattern.trim().toLowerCase();
-      compiled.push({ style, matches: (title) => title.toLowerCase().includes(needle) });
+      test = (text) => text.toLowerCase().includes(needle);
     }
+    const target = rule.target ?? "title";
+    const onTitle = target === "title" || target === "both";
+    const onLabels = target === "labels" || target === "both";
+    compiled.push({
+      style,
+      matches: ({ title, labels }) =>
+        (onTitle && test(title)) || (onLabels && (labels ?? []).some((l) => test(l.name))),
+    });
   }
   return compiled;
 }
 
-/** The style of the first rule matching the title, if any. */
-export function highlightFor(compiled: CompiledHighlight[], title: string): HighlightStyle | null {
-  for (const rule of compiled) if (rule.matches(title)) return rule.style;
+/** The style of the first rule matching the title or labels, if any. */
+export function highlightFor(compiled: CompiledHighlight[], subject: HighlightSubject): HighlightStyle | null {
+  for (const rule of compiled) if (rule.matches(subject)) return rule.style;
   return null;
 }

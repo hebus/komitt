@@ -1570,7 +1570,7 @@ export function PrRow({
   const { pr } = item;
   const kind = kindOf(pr);
   const c = kindVars(kind);
-  const highlight = useHighlight(pr.title);
+  const highlight = useHighlight(pr);
   // A text colour that reads on the tint. Only the title and author lines take it: the label chips,
   // the status chip and the icon have backgrounds of their own and keep the theme's colours.
   const textStyle = highlight?.text ? textVars(highlight.text) : undefined;

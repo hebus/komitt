@@ -51,6 +51,9 @@ pub struct Highlight {
     pub id: String,
     #[serde(default)]
     pub pattern: String,
+    /// Where `pattern` is looked for: `"title"`, `"labels"` or `"both"`.
+    #[serde(default = "default_target")]
+    pub target: String,
     /// `false`: case-insensitive "contains". `true`: `pattern` is a regular expression.
     #[serde(default)]
     pub regex: bool,
@@ -70,6 +73,10 @@ pub struct Highlight {
     pub text_tone: u32,
 }
 
+fn default_target() -> String {
+    "title".to_string()
+}
+
 fn default_intensity() -> u32 {
     100
 }
@@ -87,6 +94,7 @@ impl Default for Highlight {
         Highlight {
             id: String::new(),
             pattern: String::new(),
+            target: default_target(),
             regex: false,
             color: String::new(),
             intensity: default_intensity(),
@@ -259,6 +267,15 @@ mod tests {
         // Text colour: automatic unless the user took over.
         assert!(config.highlights[0].text_auto);
         assert_eq!(config.highlights[0].text_tone, 100);
+        // Rules saved before labels could be matched keep matching the title.
+        assert_eq!(config.highlights[0].target, "title");
+    }
+
+    #[test]
+    fn keeps_the_highlight_target() {
+        let stored = serde_json::json!({ "highlights": [{ "id": "a", "pattern": "bug", "target": "labels" }] });
+        let config: Config = serde_json::from_value(stored).expect("config must parse");
+        assert_eq!(config.highlights[0].target, "labels");
     }
 
     #[test]
