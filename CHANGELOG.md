@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.8](https://github.com/hebus/komitt/compare/v0.2.7...v0.2.8) (2026-12-09)
+
+
+### Features
+
+* **ui:** match highlight rules on PR/MR labels ([9d5142e](https://github.com/hebus/komitt/commit/9d5142eb14b6185c35e9a6820f3f63b8941b8790))
+
 ## [0.2.7](https://github.com/hebus/komitt/compare/v0.2.6...v0.2.7) (2026-12-08)
 
 
