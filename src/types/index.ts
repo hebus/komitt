@@ -15,10 +15,15 @@ export function providerLabel(provider: Provider): string {
   }
 }
 
-/** A sidebar highlight: PRs whose title matches get `color` as their row background. */
+/** What a highlight pattern is matched against. */
+export type HighlightTarget = "title" | "labels" | "both";
+
+/** A sidebar highlight: PRs whose title and/or labels match get `color` as their row background. */
 export interface Highlight {
   id: string;
   pattern: string;
+  /** Where to look for `pattern`: the title (default), the label names, or either. */
+  target: HighlightTarget;
   /** `false`: case-insensitive "contains". `true`: `pattern` is a regular expression. */
   regex: boolean;
   /** Any CSS colour, typically an rgba() with some transparency. */

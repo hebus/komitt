@@ -1,5 +1,5 @@
 import { GripVertical, Plus, Trash2 } from "lucide-react";
-import type { Highlight } from "../types";
+import type { Highlight, HighlightTarget } from "../types";
 import { generateId } from "../types";
 import {
   HIGHLIGHT_PALETTE,
@@ -68,13 +68,24 @@ function RuleRow({
           type="text"
           value={rule.pattern}
           onChange={(e) => onUpdate({ ...rule, pattern: e.target.value })}
-          placeholder={rule.regex ? "^(feat|fix)\\b" : "Text in the title"}
+          placeholder={rule.regex ? "^(feat|fix)\\b" : rule.target === "labels" ? "Label name" : rule.target === "both" ? "Text in the title or a label" : "Text in the title"}
           aria-label="Pattern"
           aria-invalid={patternInvalid}
           spellCheck={false}
           className={`flex-1 min-w-0 font-mono ${inputCls}`}
           style={patternInvalid ? { borderColor: "var(--c-red)" } : undefined}
         />
+        <select
+          value={rule.target ?? "title"}
+          onChange={(e) => onUpdate({ ...rule, target: e.target.value as HighlightTarget })}
+          aria-label="Match on"
+          title="Where the pattern is looked for"
+          className={`shrink-0 ${inputCls}`}
+        >
+          <option value="title">Title</option>
+          <option value="labels">Labels</option>
+          <option value="both">Title or labels</option>
+        </select>
         <button
           type="button"
           role="switch"
@@ -224,7 +235,7 @@ function RuleRow({
   );
 }
 
-/** The highlight rules: an ordered list, the first rule matching a PR title colours its row. */
+/** The highlight rules: an ordered list, the first rule matching a PR's title or labels colours its row. */
 export function HighlightRules({
   highlights,
   themeId,
@@ -240,7 +251,7 @@ export function HighlightRules({
   function add() {
     onChange([
       ...highlights,
-      { id: generateId(), pattern: "", regex: false, color: HIGHLIGHT_PALETTE[2].color, intensity: INTENSITY_DEFAULT, textAuto: true, textTone: 100 },
+      { id: generateId(), pattern: "", target: "title", regex: false, color: HIGHLIGHT_PALETTE[2].color, intensity: INTENSITY_DEFAULT, textAuto: true, textTone: 100 },
     ]);
   }
 
@@ -258,8 +269,8 @@ export function HighlightRules({
         </button>
       </div>
       <p className="mt-1 text-sm text-[var(--c-text-muted)]">
-        Give the background of a PR row a colour when its title matches. Plain text matches anywhere in the title,
-        ignoring case; the <code className="bg-[var(--c-bg-inset)] px-1 rounded">.*</code> switch turns the pattern into
+        Give the background of a PR row a colour when its title or one of its labels matches (your choice, per rule).
+        Plain text matches anywhere in the text, ignoring case; the <code className="bg-[var(--c-bg-inset)] px-1 rounded">.*</code> switch turns the pattern into
         a regular expression.{highlights.length > 1 && " The first matching rule wins: drag them to reorder."}
       </p>
 

@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Highlight } from "../types";
 import { compileHighlights, highlightFor, themeColors } from "../lib/highlight";
-import type { CompiledHighlight, HighlightStyle } from "../lib/highlight";
+import type { CompiledHighlight, HighlightStyle, HighlightSubject } from "../lib/highlight";
 
 const HighlightContext = createContext<CompiledHighlight[]>([]);
 
@@ -21,7 +21,7 @@ export function HighlightProvider({
   return <HighlightContext.Provider value={compiled}>{children}</HighlightContext.Provider>;
 }
 
-/** The background (and text colour) for a PR title's row, or `null` when no rule matches. */
-export function useHighlight(title: string): HighlightStyle | null {
-  return highlightFor(useContext(HighlightContext), title);
+/** The background (and text colour) for a PR's row, or `null` when no rule matches its title or labels. */
+export function useHighlight(subject: HighlightSubject): HighlightStyle | null {
+  return highlightFor(useContext(HighlightContext), subject);
 }
