@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { CSSProperties, ReactNode } from "react";
-import type { ColumnConfig, FilterStatus, Label, RepositoryConfig } from "../types";
+import type { ColumnConfig, FilterStatus, Label, PullRequest, RepositoryConfig } from "../types";
 import { prTerm, providerLabel, timeAgo } from "../types";
 import {
   SEGMENT_KINDS,
@@ -11,6 +11,7 @@ import {
   countFor,
   displayLogin,
   groupByBranch,
+  isApproved,
   isBot,
   kindOf,
   kindVars,
@@ -1553,6 +1554,37 @@ function RowLabels({ labels }: { labels: Label[] }) {
   );
 }
 
+/** Shown whenever the PR/MR has been approved, even if the status chip says something else
+ *  (failed pipeline, conflicts, draft…). Hidden when the chip already reads Approved/Mergeable. */
+function ApprovalBadge({ pr }: { pr: PullRequest }) {
+  const count = pr.approvers.length;
+  if ((count === 0 && !isApproved(pr)) || kindOf(pr) === "ok") return null;
+  const c = kindVars("ok");
+  const who = pr.approvers.map((a) => displayLogin(a.login)).join(", ");
+  return (
+    <span
+      title={who ? `Approved by ${who}` : "Approved"}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 3,
+        flex: "none",
+        height: 18,
+        padding: "0 7px",
+        borderRadius: 9,
+        background: c.bg,
+        color: c.fg,
+        fontSize: 11,
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Check size={11} strokeWidth={3} aria-hidden="true" />
+      {count > 1 ? `Approved ×${count}` : "Approved"}
+    </span>
+  );
+}
+
 export function PrRow({
   item,
   selected,
@@ -1665,6 +1697,7 @@ export function PrRow({
           </span>
           <span aria-hidden="true" style={{ flex: "none" }}>·</span>
           <span style={{ flex: "none", whiteSpace: "nowrap" }}>{timeAgo(pr.updatedAt)}</span>
+          <ApprovalBadge pr={pr} />
         </span>
         <span style={{ display: "flex", minWidth: 0 }}>
           <BranchCopy branch={pr.headRefName} />
