@@ -262,7 +262,7 @@ fn map_pr(pr: GqlPR) -> PullRequest {
             .and_then(|n| n.commit.status_check_rollup.as_ref())
             .and_then(|r| r.state.as_deref()),
     );
-    let approvers: Vec<Reviewer> = pr
+    let mut approvers: Vec<Reviewer> = pr
         .reviews
         .nodes
         .iter()
@@ -273,6 +273,9 @@ fn map_pr(pr: GqlPR) -> PullRequest {
             avatar_url: a.avatar_url.clone(),
         })
         .collect();
+    // A reviewer who approved twice is still one approver.
+    let mut seen = std::collections::HashSet::new();
+    approvers.retain(|a| seen.insert(a.login.clone()));
     let requested_reviewers: Vec<Reviewer> = pr
         .review_requests
         .iter()

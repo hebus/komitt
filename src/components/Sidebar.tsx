@@ -1555,10 +1555,10 @@ function RowLabels({ labels }: { labels: Label[] }) {
 }
 
 /** Shown whenever the PR/MR has been approved, even if the status chip says something else
- *  (failed pipeline, conflicts, draft…). Hidden when the chip already reads Approved/Mergeable. */
+ *  (failed pipeline, conflicts, draft…) or already reads Approved/Mergeable. */
 function ApprovalBadge({ pr }: { pr: PullRequest }) {
   const count = pr.approvers.length;
-  if ((count === 0 && !isApproved(pr)) || kindOf(pr) === "ok") return null;
+  if (count === 0 && !isApproved(pr)) return null;
   const c = kindVars("ok");
   const who = pr.approvers.map((a) => displayLogin(a.login)).join(", ");
   return (
