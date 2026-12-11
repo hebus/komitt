@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.10](https://github.com/hebus/komitt/compare/v0.2.9...v0.2.10) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ui:** always show the approval badge on approved PR/MR cards ([b2fc6c5](https://github.com/hebus/komitt/commit/b2fc6c5ef59213c349889dcbcce1666062a428e4))
+
 ## [0.2.9](https://github.com/hebus/komitt/compare/v0.2.8...v0.2.9) (2026-12-11)
 
 
