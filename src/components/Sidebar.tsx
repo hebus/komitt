@@ -512,7 +512,19 @@ export function Sidebar({
       <div
         style={
           wide
-            ? { display: "flex", flexDirection: "column", alignSelf: "center", maxWidth: "calc(100% - 80px)", flex: "none" }
+            ? {
+                // Wide: search and filters side by side; the filters drop to the next line when narrow.
+                display: "flex",
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 12,
+                margin: "20px 0 0",
+                alignSelf: "center",
+                // Explicit width: a shrink-to-fit wrapper collapses to the tabs' width and forces the wrap.
+                width: "min(calc(100% - 80px), 960px)",
+                flex: "none",
+              }
             : { display: "contents" }
         }
       >
@@ -526,7 +538,8 @@ export function Sidebar({
           flex: "none",
           padding: "0 8px 0 16px",
           viewTransitionName: "kb-search",
-          margin: wide ? "20px 0 0" : 0,
+          margin: 0,
+          ...(wide ? { flex: "1 1 340px", minWidth: 0 } : {}),
           border: wide ? "1px solid var(--line)" : 0,
           borderBottom: "1px solid var(--line)",
           borderRadius: wide ? 12 : 0,
@@ -608,7 +621,8 @@ export function Sidebar({
           gap: 6,
           flex: "none",
           padding: wide ? 0 : `6px ${ROW_PAD}px`,
-          margin: wide ? "12px 0 0" : 0,
+          margin: 0,
+          maxWidth: "100%",
           borderBottom: wide ? 0 : "1px solid var(--line)",
         }}
       >
@@ -1436,9 +1450,11 @@ function RepoSection({
                     gap: 8,
                     width: "100%",
                     height: 36,
-                    padding: "0 14px 0 14px",
-                    background: "var(--side)",
+                    padding: "0 14px 0 11px",
+                    // Tinted band + accent bar: the branch groups stand out from the white rows.
+                    background: "color-mix(in srgb, var(--purple) 10%, var(--side))",
                     border: 0,
+                    borderLeft: "3px solid var(--purple)",
                     borderTop: "1px solid var(--line)",
                     borderBottom: "1px solid var(--line)",
                     color: "inherit",
