@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.11](https://github.com/hebus/komitt/compare/v0.2.10...v0.2.11) (2026-12-18)
+
+
+### Features
+
+* **ui:** highlight branch groups and make search/filters responsive ([3997000](https://github.com/hebus/komitt/commit/3997000b0fbd4d5a98fd03883e609d112773a425))
+
 ## [0.2.10](https://github.com/hebus/komitt/compare/v0.2.9...v0.2.10) (2026-12-11)
 
 
